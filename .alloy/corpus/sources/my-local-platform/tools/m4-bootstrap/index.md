@@ -9,6 +9,10 @@ related:
   - ../smoke/index.md
 last_verified: "2026-09-10"
 complexity: advanced
+source: "my-local-platform:tool/m4-bootstrap"
+source_ref: "bc25c18e7c26bc3bcc09221a670ae31f547cc9f9"
+source_hash: "c3d4e0433e609e80ed6edb17b72cda52cbe2c7a94edd516625f500d285429f45"
+source_contract: "934736f6902a99230e5e55da0bae8092e0874ca781a70e0880ed245e8cc76118"
 ---
 
 # m4-bootstrap
