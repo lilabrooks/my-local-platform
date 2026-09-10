@@ -15,5 +15,7 @@ A Go module with a main package, run directly (`go run`/binary) from a Makefile 
 
 | Unit |
 |---|
+| [m4-bootstrap](./m4-bootstrap/index.md) |
+| [m4-live-run](./m4-live-run/index.md) |
 | [smoke](./smoke/index.md) |
 <!-- ALLOY:MAP:END -->
