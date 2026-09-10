@@ -11,6 +11,10 @@ related:
   - ../../validators/k8s-validate/index.md
 last_verified: "2026-09-10"
 complexity: medium
+source: "my-local-platform:service/sink"
+source_ref: "11d4cdebeb643f6bb70ba5b9c006939c6bf797d6"
+source_hash: "f858d81a4b93f3f934a7a6fa9ff1fb3628219978f8aee472f701b5cb42fc8b81"
+source_contract: "64cd534fc3cdd3360351c0c155fa8e6a766f051993db6ebe1a882980d1575e98"
 ---
 
 # sink
