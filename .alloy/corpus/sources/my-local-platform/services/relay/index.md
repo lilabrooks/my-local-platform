@@ -5,6 +5,10 @@ tags: [relay, webhook-delivery, kafka, postgres, dead-letter-queue, msk-iam, ope
 related: [../echo/index.md, ../../validators/k8s-validate/index.md]
 last_verified: "2026-09-10"
 complexity: advanced
+source: "my-local-platform:service/relay"
+source_ref: "93c7a0be4c6976292e48cf9c891f89c78311a4a3"
+source_hash: "d220f7960ccce07d16f8d71740be36dcd6a0a5ae2f874e0ffba1a134f7d9caff"
+source_contract: "64cd534fc3cdd3360351c0c155fa8e6a766f051993db6ebe1a882980d1575e98"
 ---
 
 # relay
