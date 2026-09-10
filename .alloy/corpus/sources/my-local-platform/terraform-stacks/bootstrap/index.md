@@ -5,6 +5,10 @@ tags: [terraform-stack, bootstrap, terraform, aws, s3, remote-state, tfstate]
 related: []
 last_verified: "2026-09-10"
 complexity: basic
+source: "my-local-platform:terraform-stack/bootstrap"
+source_ref: "cb9db316b7d7537e7795041cafd4727d88b9428a"
+source_hash: "ea54d5f2aa32055933e35486d2843c9f4482bfa62967a61e300c36db38617b41"
+source_contract: "8ecb45136757311303af103ac38d9d5af02e2702e1e8058d460aa7c246aae0a4"
 ---
 
 # bootstrap
