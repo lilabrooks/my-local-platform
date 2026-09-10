@@ -3,8 +3,12 @@ title: smoke
 category: tool
 tags: [smoke-test, integration-check, cli, kafka, aws, relay-verification, observability, ci-gate]
 related: []
-last_verified: 2026-09-10
+last_verified: "2026-09-10"
 complexity: medium
+source: "my-local-platform:tool/smoke"
+source_ref: "01dc5b8f967f2df939bd0b5b81053e08c427bb14"
+source_hash: "6ed36a1d15176dcf932993ba4c2deacd06db2f61c111077212ba0af9d457106e"
+source_contract: "934736f6902a99230e5e55da0bae8092e0874ca781a70e0880ed245e8cc76118"
 ---
 
 # smoke
