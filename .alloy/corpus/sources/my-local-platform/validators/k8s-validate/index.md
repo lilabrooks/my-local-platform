@@ -5,6 +5,10 @@ tags: [k8s-validate, validator, kubernetes, argocd, keda, aws, kustomize, kafka,
 related: []
 last_verified: "2026-09-10"
 complexity: advanced
+source: "my-local-platform:validator/k8s-validate"
+source_ref: "bfe5625dd6c31ca6da1697e30c924b7f44f6898a"
+source_hash: "2f80485d281f48c5bfbd8c73a93c23d79657f802d07a4212c2a62b1f8192a1de"
+source_contract: "73615594ade50a5984637c110f2e95434913b5a3848ab0291df214ab1a6720af"
 ---
 
 # k8s-validate
