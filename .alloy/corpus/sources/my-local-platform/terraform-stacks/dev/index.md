@@ -3,8 +3,12 @@ title: dev
 category: terraform-stack
 tags: [terraform, aws, dev, infrastructure, cost-guardrails, ecr, sns, sqs, eks, msk, rds]
 related: []
-last_verified: 2026-09-10
+last_verified: "2026-09-10"
 complexity: advanced
+source: "my-local-platform:terraform-stack/dev"
+source_ref: "ffe3badd226e18dfe489cbb1591786da3d910b6b"
+source_hash: "191e190ea23451d3293426ac05630cc2ce52d517cc7146407206fe178bca3760"
+source_contract: "8ecb45136757311303af103ac38d9d5af02e2702e1e8058d460aa7c246aae0a4"
 ---
 
 # dev
