@@ -68,3 +68,17 @@ tmp/
 # project config); settings.local.json is personal and is not.
 .claude/settings.local.json
 .alloy-output/
+
+# Foundry (managed block — keep custom/ committable)
+.foundry/*
+!.foundry/custom/
+.foundry/custom/*.user.toml
+.foundry/custom/config.user.toml
+
+# e11-foundry derived files and committed inputs (managed block)
+!.foundry/project.toml
+!.foundry/pricing.json
+!.foundry/profiles.toml
+.claude/skills/e11-*/
+.agents/skills/e11-*/
+.opencode/skills/e11-*/

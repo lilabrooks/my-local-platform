@@ -4,13 +4,20 @@
     "codegraph": {
       "type": "stdio",
       "command": "codegraph",
-      "args": ["serve", "--mcp"],
+      "args": [
+        "serve",
+        "--mcp"
+      ],
       "env": {}
     },
     "semble": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "semble[mcp]==0.5.4", "semble"],
+      "args": [
+        "--from",
+        "semble[mcp]==0.5.4",
+        "semble"
+      ],
       "env": {}
     },
     "token-savior": {
@@ -22,6 +29,12 @@
     "parallel-search": {
       "type": "http",
       "url": "https://search.parallel.ai/mcp"
+    },
+    "alloy-corpus": {
+      "command": "npx",
+      "args": [
+        "@engineering11/alloy-mcp"
+      ]
     }
   }
 }
