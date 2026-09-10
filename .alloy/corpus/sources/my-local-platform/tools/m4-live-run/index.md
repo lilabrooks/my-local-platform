@@ -8,6 +8,10 @@ related:
   - ../../terraform-stacks/dev/index.md
 last_verified: "2026-09-10"
 complexity: advanced
+source: "my-local-platform:tool/m4-live-run"
+source_ref: "16189a06e1e84f39f6162468ed9f63d651d0c132"
+source_hash: "7907d562a8c1e20b957e169fb37d1306e548522bd10266b3b3ee46f154d93bd6"
+source_contract: "934736f6902a99230e5e55da0bae8092e0874ca781a70e0880ed245e8cc76118"
 ---
 
 # m4-live-run
