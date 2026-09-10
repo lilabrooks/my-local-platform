@@ -3,8 +3,12 @@ title: guardrails
 category: terraform-stack
 tags: [terraform, guardrails, budget, cost-control, aws]
 related: []
-last_verified: 2026-09-10
+last_verified: "2026-09-10"
 complexity: basic
+source: "my-local-platform:terraform-stack/guardrails"
+source_ref: "0cf0ab7a66675b327e2aa0b687661bf7b31a1ea3"
+source_hash: "d2ae5d4fadaada0afdb73839d38f0b3c234e3f386d377ea0caa7d94cf18ece44"
+source_contract: "8ecb45136757311303af103ac38d9d5af02e2702e1e8058d460aa7c246aae0a4"
 ---
 
 # guardrails
