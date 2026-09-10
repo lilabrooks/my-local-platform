@@ -1,0 +1,16 @@
+schemaVersion: 1
+ref:
+  projectId: project_afd48859-c775-4dee-904f-a4d8fb5e7ab0
+  initiativeId: initiative_8bb13d41-97fd-4b1d-a868-5a76bbe156f7
+  artifactId: artifact_1f600164-b1ca-4c82-ad10-1bfd7894eb3e
+kind: board
+location: board.yaml
+contentDigest: sha256:6e9cc6eb36bade8412e54b4115109c5ac59d95fc1db0dc1a071a5d587d698c87
+predecessorDigest: null
+revision: 1
+producer:
+  principalId: principal_6973f077-8a64-42b5-9231-56d578ec29dd
+  workspaceId: p_mtvqrbs31214d080d71d
+createdAt: 2026-09-10T19:03:09.423Z
+publishedAt: 2026-09-10T19:03:09.423Z
+sources: []
