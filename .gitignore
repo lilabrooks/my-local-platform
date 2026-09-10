@@ -67,3 +67,4 @@ tmp/
 # Claude Code local overrides. .claude/settings.json IS committed (shared
 # project config); settings.local.json is personal and is not.
 .claude/settings.local.json
+.alloy-output/
