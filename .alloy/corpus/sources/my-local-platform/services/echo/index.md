@@ -3,8 +3,12 @@ title: echo
 category: service
 tags: [echo, http, health-check, kubernetes, deployment-smoke-test, go]
 related: []
-last_verified: 2026-09-10
+last_verified: "2026-09-10"
 complexity: basic
+source: "my-local-platform:service/echo"
+source_ref: "91399a275957d6a22f26a53fa15d560622d8c217"
+source_hash: "7b0f562cdaf8ad44c79b37f43e8e0a8aed1597ac31af7119600007eaabe6c25b"
+source_contract: "64cd534fc3cdd3360351c0c155fa8e6a766f051993db6ebe1a882980d1575e98"
 ---
 
 # echo
