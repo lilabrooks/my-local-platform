@@ -220,6 +220,7 @@ func main() {
 	mux.HandleFunc("POST /control", s.postControl)
 	mux.HandleFunc("GET /control", s.getControl)
 	mux.HandleFunc("GET /metrics", s.metrics)
+	mux.HandleFunc("GET /metrics/summary", s.getMetricsSummary)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -461,6 +462,17 @@ func (s *sink) writeControlState(w http.ResponseWriter) {
 		"latched":    armed,
 		"held":       held,
 	})
+}
+
+// getMetricsSummary is the JSON counterpart to metrics, for a human or a
+// script that wants one number without parsing Prometheus text. It reads the
+// same receivedTotal counter metrics reports as sink_received_total, so the
+// two agree whenever they are read at the same instant -- see AD-1 in the
+// architecture spine. Two separate HTTP calls are still two separate reads:
+// a delivery landing between them can make the two numbers differ briefly,
+// same as scraping /metrics twice in a row would.
+func (s *sink) getMetricsSummary(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"received_total": s.receivedTotal.Load()})
 }
 
 // metrics emits Prometheus text format by hand, the way services/echo does.
