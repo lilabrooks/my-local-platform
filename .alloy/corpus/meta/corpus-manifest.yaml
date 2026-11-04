@@ -4,9 +4,9 @@
 manifestVersion: 2
 layoutVersion: 2
 matrixSchemaVersion: '0.5'
-platformVersions: [my-local-platform]
-complexityLevels: [basic, medium, advanced]
-lifecycleStates: [current, deprecated, superseded]
+platformVersions: [ my-local-platform ]
+complexityLevels: [ basic, medium, advanced ]
+lifecycleStates: [ current, deprecated, superseded ]
 requiredSections:
   - Purpose
   - When to Use
@@ -30,17 +30,18 @@ sources:
         dir: services
         description: deployable Go microservices (one doc unit per service)
         definition: >-
-          A Go module built into its own container image and run as a
-          long-lived process in Compose, minikube, or AWS
-          (services/<name>/Dockerfile).
+          A Go module built into its own container image and run as a long-lived
+          process in Compose, minikube, or AWS (services/<name>/Dockerfile).
         membership:
           - has its own go.mod under services/<name>
-          - ships a Dockerfile alongside its main.go (built into an image and deployed)
+          - ships a Dockerfile alongside its main.go (built into an image and
+            deployed)
           - runs continuously, serving traffic or consuming a stream/queue
           - not a service if it has no Dockerfile (that is a tool)
-          - not a service if it only runs `_test.go` files with no main package (that is a validator)
+          - not a service if it only runs `_test.go` files with no main package
+            (that is a validator)
         layout: folder
-        requiredSections: [Purpose, Interfaces, Dependencies, Related]
+        requiredSections: [ Purpose, Interfaces, Dependencies, Related ]
         map:
           order: alphabetical
           columns:
@@ -48,20 +49,23 @@ sources:
 
       tool:
         dir: tools
-        description: standalone Go command-line utilities invoked ad hoc for platform operations, not deployed as services
+        description: standalone Go command-line utilities invoked ad hoc for platform
+          operations, not deployed as services
         definition: >-
-          A Go module with a main package, run directly (`go run`/binary)
-          from a Makefile target or script for one operational task —
-          bootstrapping, milestone-4 AWS live-run staging, or
-          smoke-verifying the stack — rather than deployed as a long-running
-          process.
+          A Go module with a main package, run directly (`go run`/binary) from a
+          Makefile target or script for one operational task — bootstrapping,
+          milestone-4 AWS live-run staging, or smoke-verifying the stack —
+          rather than deployed as a long-running process.
         membership:
           - has its own go.mod with a main package (main.go or cmd/*/main.go)
-          - invoked directly by a Make target, shell script, or CI step, not deployed
-          - not a tool if it ships a Dockerfile and runs continuously (that is a service)
-          - not a tool if it has no main package, only `_test.go` files (that is a validator)
+          - invoked directly by a Make target, shell script, or CI step, not
+            deployed
+          - not a tool if it ships a Dockerfile and runs continuously (that is a
+            service)
+          - not a tool if it has no main package, only `_test.go` files (that is
+            a validator)
         layout: folder
-        requiredSections: [Purpose, Usage, Dependencies, Related]
+        requiredSections: [ Purpose, Usage, Dependencies, Related ]
         map:
           order: alphabetical
           columns:
@@ -69,20 +73,23 @@ sources:
 
       validator:
         dir: validators
-        description: Go test-only modules that assert against already-deployed configuration (Kubernetes manifests, ArgoCD apps, dashboards) rather than implementing application logic
+        description: Go test-only modules that assert against already-deployed
+          configuration (Kubernetes manifests, ArgoCD apps, dashboards) rather
+          than implementing application logic
         definition: >-
           A Go module consisting solely of `_test.go` files that validates
-          configuration committed elsewhere in the repo (Kubernetes
-          manifests, ArgoCD project/app definitions, Grafana dashboards,
-          autoscaling specs), run via `go test` rather than executed as a
-          program.
+          configuration committed elsewhere in the repo (Kubernetes manifests,
+          ArgoCD project/app definitions, Grafana dashboards, autoscaling
+          specs), run via `go test` rather than executed as a program.
         membership:
           - has a go.mod but no main package — every file is `_test.go`
-          - asserts against YAML/config committed elsewhere in the repo (k8s/, k8s/argocd/, etc.)
+          - asserts against YAML/config committed elsewhere in the repo (k8s/,
+            k8s/argocd/, etc.)
           - run via `go test`, never built into a binary or image
-          - not a validator if it has a main package meant to be run directly (that is a tool)
+          - not a validator if it has a main package meant to be run directly
+            (that is a tool)
         layout: folder
-        requiredSections: [Purpose, "What it validates", Related]
+        requiredSections: [ Purpose, "What it validates", Related ]
         map:
           order: alphabetical
           columns:
@@ -90,19 +97,23 @@ sources:
 
       terraform-stack:
         dir: terraform-stacks
-        description: self-contained Terraform root modules that provision real AWS resources for guarded, short-lived live validation runs
+        description: self-contained Terraform root modules that provision real AWS
+          resources for guarded, short-lived live validation runs
         definition: >-
           A Terraform root module — its own state, providers, and a
-          `.terraform.lock.hcl` — that provisions or tears down a bounded
-          set of real AWS resources, used only for brief live-AWS
-          validation runs (see infra/terraform/).
+          `.terraform.lock.hcl` — that provisions or tears down a bounded set of
+          real AWS resources, used only for brief live-AWS validation runs (see
+          infra/terraform/).
         membership:
-          - has its own main.tf, variables.tf, outputs.tf, and .terraform.lock.hcl
-          - provisions real AWS resources (not a reusable module consumed by other stacks)
+          - has its own main.tf, variables.tf, outputs.tf, and
+            .terraform.lock.hcl
+          - provisions real AWS resources (not a reusable module consumed by
+            other stacks)
           - every hourly/billable resource is opt-in, disabled by default
-          - not a terraform-stack if it has no main.tf of its own (a shared/reusable module, which this repo does not currently have)
+          - not a terraform-stack if it has no main.tf of its own (a
+            shared/reusable module, which this repo does not currently have)
         layout: folder
-        requiredSections: [Purpose, Resources, Guardrails, Related]
+        requiredSections: [ Purpose, Resources, Guardrails, Related ]
         map:
           order: alphabetical
           columns:
@@ -110,6 +121,10 @@ sources:
 defaultView: default
 views:
   default:
-    sources: [my-local-platform]
+    sources: [ my-local-platform ]
     supersession: redirect
     description: This repo's own corpus
+dependencies:
+  engineering11-foundation:
+    package: "@engineering11/alloy"
+    version: ^1.11.0

@@ -33,7 +33,7 @@
     "alloy-corpus": {
       "command": "npx",
       "args": [
-        "@engineering11/alloy-mcp"
+        "@engineering11/alloy-mcp@1.11.0"
       ]
     }
   }

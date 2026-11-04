@@ -1,2 +1,5 @@
-version: ^1.7.0
-view: default
+lockVersion: 2
+dependencies:
+  engineering11-foundation:
+    package: "@engineering11/alloy"
+    version: 1.11.0
