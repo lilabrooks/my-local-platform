@@ -6,5 +6,5 @@ toolkit_version = "2.0.0"
 toolkit_digest = "sha256:82cd76b4e1c0885ff045d059edad03408c3295c8cf7b21c3fc32b69b7bab5cf5"
 
 [knowledge]
-choice = "e11"
+choice = "own"
 decided = "2026-11-04"
