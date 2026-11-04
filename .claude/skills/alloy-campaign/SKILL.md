@@ -52,23 +52,23 @@ re-dispatch):
 
 `/alloy-campaign [source] [selector...]`
 
-- **source** - an Alloy source name. The valid set is the top-level `sources:` keys in the alloy config (`alloy.config.yaml` in the hub, `.alloy/alloy.config.yaml` in a spoke repo) (also `npx alloy discover --json | jq -r '.[].sourceName'`). If omitted and only one source is configured, use it; if omitted and several exist, ask which. Run every command from anywhere inside the target repo - the CLI walks up to the alloy root and resolves the corpus home from there (hub `packages/corpus/`, spoke `.alloy/corpus/`). In a spoke repo that does not depend on the package, invoke the built CLI directly (`node <alloy>/packages/cli/dist/bin/alloy.js`) or `npx @engineering11/alloy-cli` rather than `pnpm alloy`.
+- **source** - an Alloy source name. The valid set is the top-level `sources:` keys in the alloy config (`alloy.config.yaml`, or `.alloy/alloy.config.yaml`) (also `alloy discover --json | jq -r '.[].sourceName'`). If omitted and only one source is configured, use it; if omitted and several exist, ask which. Run every command from anywhere inside the target repo - the CLI walks up to the alloy root and resolves the corpus home from there (`packages/corpus/` for the root-level layout, `.alloy/corpus/` otherwise). Every `alloy` command below is the Alloy CLI however this repo reaches it: `npx @engineering11/alloy-cli@latest` in a repo that does not depend on the package, the workspace-linked bin (e.g. `pnpm alloy`) where one exists, or a built checkout's `dist/bin/alloy.js`.
 - **selector** - zero or more of:
   - nothing → **ask** via AskUserQuestion (see Step 2);
   - `all` / `remaining` → the full derived worklist minus stamped;
-  - a kind → that wave only (the valid kinds are whatever `discover` reports for the source: `pnpm alloy discover <S> --json | jq -r '[.[].units[].kind] | unique | .[]'`);
+  - a kind → that wave only (the valid kinds are whatever `discover` reports for the source: `alloy discover <S> --json | jq -r '[.[].units[].kind] | unique | .[]'`);
   - explicit `kind/name` targets (`service/auth lib/outbox`) → exactly those.
 
 ## Step 0 - Preflight (once, not per unit)
 
 Run from anywhere inside the target repo (the CLI walks up to the alloy root). STOP and report on any failure:
 
-1. **Build fresh:** if `packages/cli/dist/bin/alloy.js` is missing or older than any file under `packages/*/src`, run `pnpm build` (after `pnpm install` if needed). A stale dist runs the old engine silently.
-2. **Source override + clean checkout** for any source used via a local checkout: `ALLOY_SOURCE_PATH_<NAME>` set (name uppercased, non-alphanumerics → `_`, e.g. `ALLOY_SOURCE_PATH_ENGINEERING11_PLATFORM`) and `git -C "$CHECKOUT" status --porcelain` prints nothing. Dirtiness is baked into the bundle at _generate_ time and `alloy stamp` refuses it at the end of each unit's loop - cleaning up mid-run does not cure an already-generated bundle. A `self: true` spoke source is exempt: its referent is the enclosing repo's own HEAD, so it needs no override and its tree is legitimately dirty with the authored docs at stamp time (self mode warns rather than refuses).
-3. **Launch shell matters:** subagents inherit this session's environment. If the session was not launched from a shell with the override exported, the whole wave runs in `cache` mode and stops on the first unit's dev-mode check. Confirm the var is visible here before dispatching. (A pure `self:`-source spoke campaign needs no such override.)
+1. **Current CLI:** with `npx`, use `@latest`; in a repo that builds the CLI from source, rebuild before running. A stale build runs the old engine silently.
+2. **Source override + clean checkout** for any source used via a local checkout: `ALLOY_SOURCE_PATH_<NAME>` set (name uppercased, non-alphanumerics → `_`, e.g. `ALLOY_SOURCE_PATH_ENGINEERING11_PLATFORM`) and `git -C "$CHECKOUT" status --porcelain` prints nothing. Dirtiness is baked into the bundle at _generate_ time and `alloy stamp` refuses it at the end of each unit's loop - cleaning up mid-run does not cure an already-generated bundle. A `self: true` source is exempt: its referent is the enclosing repo's own HEAD, so it needs no override and its tree is legitimately dirty with the authored docs at stamp time (self mode warns rather than refuses).
+3. **Launch shell matters:** subagents inherit this session's environment. If the session was not launched from a shell with the override exported, the whole wave runs in `cache` mode and stops on the first unit's dev-mode check. Confirm the var is visible here before dispatching. (A pure `self:`-source campaign needs no such override.)
 4. **Surface UNKNOWN slices** (only when the source declares a `coverage:` block, so `accounting` is present):
    ```bash
-   pnpm alloy status --json | jq '.coverage.sources[]
+   alloy status --json | jq '.coverage.sources[]
      | select(.sourceName=="<source>") | (.accounting.unknown // [])'
    ```
    A source with no `coverage:` block returns `null`, normalized to `[]` here - nothing to check. A non-empty list is NOT an automatic stop: UNKNOWN can be a deliberate owner ruling (a bespoke slice held un-ruled so it keeps announcing itself - e.g. the platform's `read`/`members-read`/`realtime`). Print the list with each entry's unit and ask the user to confirm proceeding. Units with an UNKNOWN slice still author from their ruled slices only; a unit whose ONLY code slice is UNKNOWN will trip the <2-code-files tripwire at dispatch, which is correct - report it, don't paper over it.
@@ -79,37 +79,37 @@ Let `S` = the source name. `drift.units` spans the WHOLE corpus, so every query 
 
 ```bash
 # To author (undocumented units):
-pnpm alloy status --json | jq -r --arg s "<S>" '.coverage.sources[]
+alloy status --json | jq -r --arg s "<S>" '.coverage.sources[]
   | select(.sourceName==$s) | .undocumented[].unitId | sub("^[^:]*:";"")'
 
 # To re-author (docs exist but source/contract moved) - SCOPED to S. contract-drift, drifted,
 # hash-drift all need action:
-pnpm alloy status --json | jq -r --arg s "<S>" '.drift.units[]
+alloy status --json | jq -r --arg s "<S>" '.drift.units[]
   | select((.unitId | startswith($s + ":")) and
            (.drift.state=="contract-drift" or .drift.state=="drifted" or .drift.state=="hash-drift"))
   | .unitId | sub("^[^:]*:";"")'
 
 # Attention (do NOT auto-author over these) - `unverified` state: torn stamp, vanished unit, or a
 # rulepack that failed to load. A human decides the remedy; surface them in the Step 5 report.
-pnpm alloy status --json | jq -r --arg s "<S>" '.drift.units[]
+alloy status --json | jq -r --arg s "<S>" '.drift.units[]
   | select((.unitId | startswith($s + ":")) and .drift.state=="unverified") | .unitId'
 
 # Stranded (docs on disk but never stamped - invisible to .undocumented, which is presence-based,
 # and to drift, which only sees already-stamped docs). A crash between author and stamp leaves these.
 # Layout-agnostic: grep every doc for a missing stamp, then drop the category-map index.md files
 # `alloy finalize` maintains - they live one level below the source, at <category>/index.md, and
-# carry no stamp. <corpus-root> is what the CLI resolves: packages/corpus in the hub, .alloy/corpus
-# in a spoke (`pnpm alloy status --json | jq -r .corpusPath` prints it).
+# carry no stamp. <corpus-root> is what the CLI resolves: packages/corpus for the root-level layout,
+# .alloy/corpus otherwise (`alloy status --json | jq -r .corpusPath` prints it).
 grep -rL '^source_ref:' --include='*.md' <corpus-root>/sources/<S>/ \
   | grep -vE '/sources/<S>/[^/]+/index\.md$'
 # Convert each hit → a `<kind>/<name>` target. <name> is the unit: a folder-layout hit
 # `.../<category>/<unit>/<leaf>.md` gives <unit> (dedupe its leaves); a flat-layout hit
 # `.../<category>/<unit>.md` gives the basename without `.md`. Recover <kind> by matching that name in
-# `pnpm alloy discover <S> --json` (units[].name → .kind) - the category DIR is not always the kind.
+# `alloy discover <S> --json` (units[].name → .kind) - the category DIR is not always the kind.
 # Fold the results into the author list.
 ```
 
-`pnpm alloy discover <S> --json | jq -r '.[].units[] | "\(.kind)/\(.name)"'` is the full denominator (every documentable unit), useful for sanity-checking counts and for resolving a bare-kind selector.
+`alloy discover <S> --json | jq -r '.[].units[] | "\(.kind)/\(.name)"'` is the full denominator (every documentable unit), useful for sanity-checking counts and for resolving a bare-kind selector.
 
 **Apply the selector** to the derived lists:
 
@@ -133,7 +133,7 @@ Launch one subagent per unit via the Agent tool, holding a **rolling window of a
 
 > Run the alloy-corpus skill on `<kind>/<name>`. Non-negotiable:
 >
-> - Assert the bundle header says `Source mode: dev` (or `self` for a spoke's own repo); STOP and report on `cache` unless this is a CI pipeline run.
+> - Assert the bundle header says `Source mode: dev` (or `self` for the repo's own source); STOP and report on `cache` unless this is a CI pipeline run.
 > - STOP without authoring if the bundle carries fewer than 2 code input files - a rule pack is not reaching this unit's source. Report the unit; do not paper over it.
 > - Author STRICTLY from the bundle's `## Source Files`, following its Output Files / Required Sections / Document Template blocks. Gap-mark (`> ⚠️ GAP:`) anything unverifiable.
 > - Do NOT touch any category `index.md` or any `meta/*-matrix.yaml` - both are regenerated by `alloy finalize`. For matrix selection judgment, edit `meta/<name>-matrix.policy.yaml`, never the generated matrix.
@@ -150,8 +150,8 @@ Re-derive done-ness from the tree, never from a subagent's claim: a unit is done
 **Run the deterministic tail yourself** (idempotent, and byte-stable - safe for the orchestrator):
 
 ```bash
-pnpm alloy finalize <S>            # regenerate every category map + every matrix the source spans
-pnpm alloy finalize <S> --check    # verify: exit 0 = maps and matrices in sync
+alloy finalize <S>            # regenerate every category map + every matrix the source spans
+alloy finalize <S> --check    # verify: exit 0 = maps and matrices in sync
 ```
 
 A unit missing a map-projected frontmatter cell surfaces here as an informational gap - list those in the report (the authoring agent should have written them; a gap means re-author the router, not hand-edit the map).
@@ -160,7 +160,7 @@ Final report: units stamped (grouped by wave/kind); every validator warning (eac
 
 Then hand the owner the **residue checklist** (the judgment-bearing steps this skill never runs):
 
-- **Gate + changeset:** `pnpm alloy validate <corpus-root>` (0 failed - includes the map-integrity gate; `<corpus-root>` is `packages/corpus` in the hub, `.alloy/corpus` in a spoke), then `pnpm changeset` (minor for new docs, patch for corrections; a spoke that does not publish the package skips the changeset).
+- **Gate + changeset:** `alloy validate <corpus-root>` (0 failed - includes the map-integrity gate; `<corpus-root>` is `packages/corpus` for the root-level layout, `.alloy/corpus` otherwise), then `pnpm changeset` (minor for new docs, patch for corrections; a repo that does not publish the package skips the changeset).
 
 Matrix rows are never hand-authored - `alloy finalize` regenerates every `meta/<name>-matrix.yaml` from the corpus tree, the package dependency edges, and the sibling `meta/<name>-matrix.policy.yaml`. `alloy status` tracks span-eligible documented units that lack a policy entry; report that count as an engine-tracked policy gap (edit the policy file to close it), not as a hand-edit to the matrix.
 

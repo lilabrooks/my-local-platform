@@ -71,12 +71,14 @@ transport schema. All tooling is a downstream projection over it.
   views, shipped inside the artifact and carrying its own version fields, so
   consumers resolve structure from data instead of assuming layout.
 - **Views** scope what a consumer sees: a view is a set of sources plus a
-  supersession-visibility rule, and the consuming repo declares its view in a
-  committed pin - no agent ever infers which knowledge applies.
-- **Hub vs spoke:** a corpus can live in a central hub repo aggregating many sources,
-  or a repo can host its own spoke corpus in a committed `.alloy/` frame. A spoke's
-  source is the repo itself (a `self: true` source), so its drift referent is the
-  repo's own HEAD - docs and code share one commit history.
+  supersession-visibility rule, and a dependency selects one view of the knowledge
+  base it points at - no agent ever infers which knowledge applies.
+- **Own knowledge base and dependencies:** every repo has its own knowledge base in a
+  committed `.alloy/` frame whose source is the repo itself (a `self: true` source),
+  so its drift referent is the repo's own HEAD - docs and code share one commit
+  history. Shared knowledge (another repo, or a published package) is a declared,
+  version-locked dependency, fetched into the machine cache; a repo's scope is its own
+  knowledge base plus its declared dependencies, never anything ambient.
 
 ## Trust machinery
 
@@ -122,31 +124,34 @@ spot-reads against source remain the only truth check.
 
 ## The automation ladder
 
-Automation goes exactly two rungs up and stops:
+Automation goes exactly two steps up and stops:
 
 1. **Detect** - automatic, continuous: drift and coverage are computed and surfaced.
 2. **Propose** - automatic, batched: regenerate, draft scoped to changed files,
    present for review.
-3. **Merge** - **human, always.** This rung is permanent by design, not by gap.
+3. **Merge** - **human, always.** This step is permanent by design, not by gap.
 
 So: Alloy never auto-merges documentation. Anything that changes the corpus passes a
 human review.
 
 ## Distribution
 
-The corpus is published as versioned releases - consumers see published versions
-only, never a live mutable store. A consuming repo pins `{ version, view }` in a
-committed lockfile and resolves structure from the shipped manifest; a corpus
-restructure is a major version bump behind a handshake, not a silent breakage. Docs
-whose homes move leave loud redirects (a superseded status pointing at the
-successor), never a silent 404.
+Shared knowledge is a declared dependency: a git repo at a ref, or a published
+package. Intent lives in the corpus manifest's `dependencies:` block; the exact
+resolution (version or commit) lives in the committed `.alloy/corpus.lock`, and the
+bytes are fetched into the machine cache, keyed by identity then version-or-commit. A
+dependency selects one view of the knowledge base it points at; a restructure is a
+major version bump behind a handshake, not a silent breakage. Docs whose homes move
+leave loud redirects (a superseded status pointing at the successor), never a silent 404.
 
 Agent access goes through read-only query tools (resolve, search, manifest, matrix)
-served
-over published versions, with a local cache as the offline fallback. Every miss is a
-measurement: unresolved queries are logged (key and outcome only) and ranked into a
-coverage-gap queue - what agents look for and do not find is the corpus's
-highest-value backlog.
+served over the scope of the open repos - each repo's own knowledge base plus its
+declared dependencies, from working trees and the cache, never anything ambient. Own
+categories win unqualified, then the single other knowledge base in scope declaring
+the category, else a loud ambiguity; `<name>/<category>:<unit>` always resolves. Every
+miss is a measurement: unresolved queries are logged (key and outcome only) and ranked
+into a coverage-gap queue - what agents look for and do not find is the highest-value
+backlog.
 
 **The console** is a local, strictly read-only web UI over the same pure functions
 the CLI uses: a corpus browser and doc inspector (provenance, lifecycle, supersession
@@ -169,15 +174,18 @@ structural: no POST route exists, and a full request sweep writes nothing.
 - **scanner** - the small deterministic plugin that enumerates a repo's candidate
   units from what the repo already declares about itself.
 - **referent** - the source state a doc was verified against (a commit, or a repo's
-  own HEAD in a spoke).
+  own HEAD for a `self: true` source).
 - **stamp** - the post-gate provenance record: commit ref, content hash, contract hash.
 - **drift** - changed files since the stamp, intersected with the extraction surface.
 - **gate** - the machine-checked validators every doc must pass to merge.
 - **gap** - an explicit marked unknown, aggregated into a work queue.
-- **view** - a named set of sources plus a supersession-visibility rule; the
-  consumer's declared scope.
-- **spoke** - a repo hosting its own corpus in a committed `.alloy/` frame, with
-  itself as the source.
+- **view** - a named set of sources plus a supersession-visibility rule; a dependency
+  selects one view of the knowledge base it points at.
+- **dependency** - another knowledge base this one builds on, declared in the manifest
+  and pinned in the lock (a git repo at a ref, or a published package), fetched into
+  the machine cache.
+- **scope** - the union of the open repos' own knowledge bases and their declared
+  dependencies; the repo holding the working directory is primary.
 
 ---
 

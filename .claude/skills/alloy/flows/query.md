@@ -18,7 +18,19 @@ CLI verbs - do not pretend otherwise.
 4. A miss is a signal, never a dead end: "the corpus doesn't cover this - want me to
    curate it?" and hand to `flows/curate.md`.
 5. When a corpus MCP server is registered in the repo, its resolve/search tools are
-   the faster lane - use them.
+   the faster lane - use them. The query verb in the contract resolves the same way
+   from the CLI.
+6. Every resolve answer ends with a `[scope]` line naming the primary root, the other
+   open roots, and the referenced sources (other repos' knowledge bases, or the
+   foundation) that were considered. Read it before answering: a source listed as
+   `unavailable` was declared but not fetched here, and the sync verb is the fix.
+   Cite a doc from a referenced source with its qualified key
+   (`<source>/<category>:<unit>`) so the answer says where the knowledge came from.
+7. A not-found carries exactly one reason - relay it, never guess around it:
+   **ambiguous** (several sources declare the category; qualify the key),
+   **out-of-scope** (no source in scope answers; the message names the add verb that
+   would bring one in - offer it), **absent** (in scope, the unit is not there; this
+   is the miss step 4 curates).
 
 ## State lane
 

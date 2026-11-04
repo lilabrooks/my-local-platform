@@ -12,16 +12,18 @@ should be documented; you approve the plan; I author a first document; you revie
 commit. You'll be asked for judgment twice." Silence during work then reads as
 progress, and the two checkpoints arrive announced.
 
-## 2. Provision, quietly
+## 2. Create the knowledge base, quietly
 
-Read the contract (Rule 0). Run the posture-aware provisioning verb in the
-self-contained customer posture - the one that writes no central lock, registers no
-MCP server, and adds no dependency. If this install's contract has no such verb (an
-older CLI), fall back to the spoke-scaffold verb (the one that scaffolds the
-`.alloy/` frame) plus the skill-install verb. Report in two lines what now exists:
-the corpus frame, the authoring skills. No output walls.
+Read the contract (Rule 0). Run the zero-choice create verb - the one that writes the
+repo's own `.alloy/` knowledge base, installs the authoring skills, and registers the
+MCP server, and that declares nothing external. Report in two lines what now exists:
+the knowledge-base frame, the authoring skills. No output walls.
 
-**Already-provisioned early-exit:** a repo with a corpus frame already present skips
+Add shared knowledge only when the owner asks for it (a company standard, another
+repo, or a published foundation package): the add verb declares it, fetches it into
+the machine cache, and pins it in the committed lock - one command per source.
+
+**Already-created early-exit:** a repo whose `.alloy/` frame is already present skips
 to its first missing beat - no survey yet → step 3; a draft awaiting review → step 4;
 everything done → say so and offer the campaign or query flows instead.
 

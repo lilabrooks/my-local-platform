@@ -19,16 +19,16 @@ A target: a local directory path (dev mode — the common case) or a git URL plu
 
 ## Step 0 — Preflight
 
-All commands run from the alloy repo root (config, rulepack, and output paths are cwd-relative).
+Run every command from inside the target repo; the CLI walks up to the alloy root and resolves config, rulepack and output paths from there.
 
-1. Ensure the CLI is built: if `packages/cli/dist/bin/alloy.js` is missing or older than `packages/cli/src/`, run `pnpm install && pnpm build`.
+1. Use a current CLI: with `npx`, use `@latest`; in a repo that builds the CLI from source, rebuild before running (a stale build runs the old engine silently).
 2. Check the target exists (local dir) or that you have a git URL and `--ref`.
-3. Invoke the CLI as `pnpm alloy <cmd>`.
+3. Every `alloy` command below is the Alloy CLI however this repo reaches it: `npx @engineering11/alloy-cli@latest` in a repo that does not depend on the package, the workspace-linked bin (e.g. `pnpm alloy`) where one exists, or a built checkout's `dist/bin/alloy.js`.
 
 ## Step 1 — Survey
 
 ```bash
-pnpm alloy survey <path-or-repo> [--name <n>] [--ref <ref>]
+alloy survey <path-or-repo> [--name <n>] [--ref <ref>]
 ```
 
 Output: `.alloy-output/survey/<name>/survey-brief.md`. Re-running refreshes the brief only; your `draft/` survives.
@@ -61,12 +61,13 @@ Into `.alloy-output/survey/<name>/draft/`, per the brief's Deliverables checklis
 - `rulepacks/<kind>.yaml` + `rulepacks/templates/<kind>.md` — only for NEW kinds.
 - `manifest-categories.yaml` — proposed `categories.<kind>` entries for NEW kinds.
 - `units.yaml` — inventory tier only.
+  Its `files` entries are checkout-relative and additive to `dir`; `--check` reports any declared file no rule reaches.
 - `follow-ups.md` — scanner proposals, doubts, anything the human must decide.
 
 ## Step 4 — Check until green
 
 ```bash
-pnpm alloy survey <path-or-repo> --check [--name <n>]
+alloy survey <path-or-repo> --check [--name <n>]
 ```
 
 Fix every error and rerun until it exits 0 AND the printed enumeration matches the repo's reality (right units, right kinds, unmatched count explained). Use `--json` to diff the inventory when precision matters. If Step 2 enumerated more than one viable decomposition, run `--check` under each shape (swap the `units:`/`scanners:` block) before settling on one, and keep the unit-set diff for Step 6. Addressing warnings (e.g. `TODO-set-repo`) is the human's call — surface them, do not fabricate values.
@@ -78,19 +79,21 @@ Fix every error and rerun until it exits 0 AND the printed enumeration matches t
 For each candidate in `residualUnknown`, pick one:
 
 - **It IS a documentable unit** → add a unit definition for it. Do not exclude it.
-- **It is NOT** → add a `coverage.exclude` entry to `source-entry.yaml` **with a rationale**.
+- **It is NOT** → add an `exclude` entry to `source-entry.yaml` (source level, beside `coverage`) **with a reason**.
 
 ```yaml
+    exclude:
+      - path: impl/**
+        reason: >-
+          Composition sandbox/showcase, not a product (impl/README.md:7).
     coverage:
       reconcile: false           # true if any rule pack ENUMERATES (see below)
       strict: false              # true → UNKNOWN fails `alloy status --gate`
-      exclude:
-        - path: impl/**
-          rationale: >-
-            Composition sandbox/showcase, not a product (impl/README.md:7).
 ```
 
-**Write the rationale for a reviewer who wants to disagree with you.** Cite the evidence — "sandbox/showcase, not a product, per `impl/README.md:7`" — not an apology. The schema *rejects* a rationale-less exclusion: an exclusion with no reason is a silent ignore wearing a config hat. Excluding something is a legitimate decision; failing to record why is not.
+**Write the reason for a reviewer who wants to disagree with you.** Cite the evidence - "sandbox/showcase, not a product, per `impl/README.md:7`" - not an apology. The schema accepts an exclusion without one; never write one: an exclusion with no reason is a silent ignore wearing a config hat. Excluding something is a legitimate decision; failing to record why is not.
+
+At the inventory tier there are no candidates beyond `units.yaml`, so `residualUnknown` is empty by construction and any `exclude` entry is reported STALE. Record the triage of non-unit directories in `follow-ups.md` there, and propose a scanner that would make them candidates.
 
 Two things `--check` will tell you and you must act on:
 
@@ -116,7 +119,7 @@ For every kind you drafted or reused:
 
 **At the glob tier there is no `matchPackage` protection, and you must say so.** `matchPackage` reads a package name, which only `js-workspace` yields, so a glob-tier kind cannot be closed-world on identity: where a name would discriminate two populations that share a path, glob cannot enforce it.
 
-**Coverage is a different axis, and at the glob tier you close it with `enumerate`.** By default the glob scanner emits only directories some `match` pattern already claimed, so `unmatched` is empty by construction, coarse UNKNOWN is 0, and a green coverage line measures nothing - Step 5's triage loop is a no-op. Set `enumerate` on the source entry (glob scanner only) to a list of the repo's own unit-bearing manifest globs (`**/*.csproj`, `**/Cargo.toml`, ...): the scanner then adds each matched manifest's parent directory as a candidate independent of your `units`, so a unit-bearing dir no definition claims lands in `unmatched` -> UNKNOWN -> Step 5's forced decision. With `enumerate` configured, UNKNOWN at the glob tier counts real directories, `coverage.exclude` STALE reports are judged against a populated `unmatched` and mean what they say, and a newly added project surfaces as UNKNOWN instead of vanishing. One residual: a manifest at the checkout root maps to a directory the match grammar cannot express, so it stays UNKNOWN rather than becoming claimable - resolve that one by hand. Configure `enumerate`, run `--check`, triage its UNKNOWN exactly as Step 5 requires, and report the count in Step 6. Where an ecosystem has no dedicated scanner at all, still propose one in `follow-ups.md` - an ecosystem scanner resolves the package identity that `enumerate` does not.
+**Coverage is a different axis, and at the glob tier you close it with `enumerate`.** By default the glob scanner emits only directories some `match` pattern already claimed, so `unmatched` is empty by construction, coarse UNKNOWN is 0, and a green coverage line measures nothing - Step 5's triage loop is a no-op. Set `enumerate` on the source entry (glob scanner only) to a list of the repo's own unit-bearing manifest globs (`**/*.csproj`, `**/Cargo.toml`, ...): the scanner then adds each matched manifest's parent directory as a candidate independent of your `units`, so a unit-bearing dir no definition claims lands in `unmatched` -> UNKNOWN -> Step 5's forced decision. With `enumerate` configured, UNKNOWN at the glob tier counts real directories, `exclude` STALE reports are judged against a populated `unmatched` and mean what they say, and a newly added project surfaces as UNKNOWN instead of vanishing. One residual: a manifest at the checkout root maps to a directory the match grammar cannot express, so it stays UNKNOWN rather than becoming claimable - resolve that one by hand. Configure `enumerate`, run `--check`, triage its UNKNOWN exactly as Step 5 requires, and report the count in Step 6. Where an ecosystem has no dedicated scanner at all, still propose one in `follow-ups.md` - an ecosystem scanner resolves the package identity that `enumerate` does not.
 
 **None of this makes `js-workspace` strictly better than `glob` - the two trade on different axes.** `js-workspace`'s membership+manifest filter DROPS any dir that is not a workspace member or carries no `package.json`, so it is more accurate on package identity and LESS complete on coverage; `glob` with `enumerate` matches and surfaces directories regardless of membership, catching exactly what the member grain drops (a non-member service dir, a manifest-less preset). Choose the grain per the brief's "Unit grain is YOUR decision" note and defend the choice in Step 6.
 
@@ -131,14 +134,14 @@ Finish with:
 - The draft location and a per-file summary of what you drafted and why.
 - **Decompositions considered** (required line): the grain you chose, the rejected alternative(s), and the coverage delta between them - every unit one grain captures that the other drops. Record the same rejected decomposition and delta in `follow-ups.md`, so the reviewer can veto the grain, not just the draft.
 - The final `--check` output: units per kind, unmatched candidates, warnings.
-- **The coverage triage:** every exclusion you wrote and its rationale; any residual UNKNOWN you could not resolve, and why (that is a question for the human, not a thing to bury).
+- **The coverage triage:** every exclusion you wrote and its reason; any residual UNKNOWN you could not resolve, and why (that is a question for the human, not a thing to bury).
 - **The ontology triage (Step 5b):** each kind's intension, the members you tested against it, and any bundling you chose to record rather than split.
 - Judgment calls made (unit classifications, pack reuse vs new) and open questions in `follow-ups.md`.
 - Repeat instructions: how the human re-runs `--check` and what to look for before committing the draft.
 
-## Step 7 - Install into a spoke (repo-housed `.alloy/` corpus)
+## Step 7 - Install into a repo's own knowledge base (`.alloy/` frame)
 
-When the survey target is a spoke - a consumer repo that hosts its OWN corpus under `.alloy/` rather than contributing a source to the central hub - the reviewed draft lands in the repo's `.alloy/` frame instead of the hub's `alloy.config.yaml` and `packages/corpus/`. `alloy init --spoke` scaffolds that frame first (config skeleton with a `self: true` source, `ecosystems.yaml`, an empty `rulepacks/`, the spoke corpus manifest, and the `.alloy-output/` gitignore line), so a spoke survey is: `alloy init --spoke` -> `alloy survey .` -> draft -> green `--check` -> `alloy install-draft` -> human commits.
+When the survey target is a repo that hosts its OWN knowledge base under `.alloy/`, the reviewed draft lands in that `.alloy/` frame. `alloy init` scaffolds the frame first (config skeleton with a `self: true` source, `ecosystems.yaml`, an empty `rulepacks/`, the corpus manifest, and the `.alloy-output/` gitignore line), so the flow is: `alloy init` -> `alloy survey .` -> draft -> green `--check` -> `alloy install-draft` -> human commits.
 
 Install the reviewed draft with one deterministic command (no agent, no manual weave):
 
@@ -153,6 +156,6 @@ It gates on a green draft (no residual UNKNOWN - resolve each with a unit defini
 - `manifest-categories.yaml` -> `.alloy/corpus/meta/corpus-manifest.yaml` under `sources.<name>.categories`.
 - `units.yaml` (inventory scanner only) -> `.alloy/units.yaml`, with `inventoryPath` set on the entry.
 
-The draft source key must match the source `init --spoke` scaffolded, or install refuses; an already-installed source needs `--force` to overwrite. Then the human commits `.alloy/` on its own branch (suggested `feat/alloy-spoke-corpus`) - the commit is always theirs. Run the loop from anywhere inside the spoke repo (the CLI walks up to `.alloy/alloy.config.yaml`); invoke the built CLI directly (`node <alloy>/packages/cli/dist/bin/alloy.js`) or `npx @engineering11/alloy-cli` when the repo does not depend on the package.
+The draft source key must match the source `alloy init` scaffolded, or install refuses; an already-installed source needs `--force` to overwrite. Then the human commits `.alloy/` on its own branch (suggested `feat/alloy-knowledge-base`) - the commit is always theirs. Run the loop from anywhere inside the repo (the CLI walks up to `.alloy/alloy.config.yaml`); invoke the built CLI directly (`node <alloy>/packages/cli/dist/bin/alloy.js`) or `npx @engineering11/alloy-cli` when the repo does not depend on the package.
 
-Spoke-mode `--check` additionally warns (best-effort, never gating) when a drafted category key collides with a central-manifest category: inside the spoke that category ECLIPSES the central one (the repo rung answers it terminally), so rename the spoke category if central docs in that category must stay reachable there. The warning is the moment to make that call deliberately.
+A drafted category key that also appears in a declared dependency is not a hazard: own categories win unqualified, and the dependency's category stays reachable through its qualified key (`<dependency>/<category>:<unit>`). No rename is required.

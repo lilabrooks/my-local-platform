@@ -1,6 +1,6 @@
 ---
 name: alloy
-description: The Alloy front door - guided onboarding and a do-anything router for the alloy CLI. Use when the user says "set up Alloy", "add Alloy to this repo", "onboard my repo", wants to document a codebase with Alloy, wants to do anything with Alloy but does not know which command or specialist skill to reach for, or asks any question about how Alloy works.
+description: The Alloy front door - guided onboarding and a do-anything router for the alloy CLI. Use when the user says "set up Alloy", "add Alloy to this repo", "onboard my repo", "add another repo's knowledge", "add the foundation", "pull in shared knowledge", "sync shared knowledge", "update shared knowledge", wants to document a codebase with Alloy, wants to do anything with Alloy but does not know which command or specialist skill to reach for, or asks any question about how Alloy works.
 ---
 
 # Skill: Alloy (entry skill)
@@ -37,6 +37,7 @@ getting-started pointer at the top - the human-readable twin of the contract.
 | Alloy set up / a knowledge base in this repo (no `.alloy/` yet) | `flows/onboard.md` |
 | everything (or a kind/wave) documented or refreshed | `flows/campaign.md` |
 | named docs/folders/knowledge canonicalized into the corpus | `flows/curate.md` |
+| another repo's knowledge base or the foundation read from this repo, or that shared knowledge restored / moved forward | the `add` / `remove` / `sync` / `migrate` verbs in the contract; the model is the guide's "Add shared knowledge" page (https://docs.alloy.engineering11.com/07-add-shared-knowledge) |
 | to know what the corpus says, or its coverage/drift/status | `flows/query.md` |
 | to understand Alloy itself - any how/why/what question | `flows/ask.md` |
 
