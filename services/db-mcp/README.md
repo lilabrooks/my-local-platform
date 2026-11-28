@@ -164,12 +164,20 @@ database reads.
 A read already in flight can finish. Its result is released only after the
 audit writer acknowledges the complete line. A write error or a wait of
 250 ms withholds the result. The client receives `isError: true`,
-`unavailable` and the original request ID. When a blocked write resumes,
-the writer records the final outcome with `audit_state: "response_withheld"`.
-After a write error, the next request triggers a retry of that record. A
-delayed write can put an earlier `ok` for the same ID in the log. Use the
-terminal record to interpret that pair. If a writer accepts the whole line
-and also reports an error, a retry can repeat the same correction.
+`unavailable` and the original request ID. When the writer recovers, its
+correction records `audit_state: "response_withheld"` and the outcome the
+component had prepared in `attempted_outcome`. If the first write accepted
+zero bytes, the correction can be the only record for the request. A database
+permission denial leaves `attempted_outcome: "denied"` beside
+`outcome: "unavailable"`. The correction omits the row count even if the
+read succeeded.
+
+After a write error, a new request can trigger the retry. That request also
+receives `unavailable` before dispatch. New requests can proceed once the
+pending corrections have been written. A delayed write can put an earlier `ok` for
+the same ID in the log. Use the terminal record to interpret that pair.
+If a writer accepts the whole line and also reports an error, a retry can
+repeat the same correction.
 
 Requests refused before admission get their receipt in the caller's response.
 A process that exits while its writer is blocked can lose pending records.
@@ -220,8 +228,12 @@ On November 28, 2026, the Go 1.27.4 race suite (`make db-mcp-test`) and
 both local rehearsals passed for implementation `490d0be` on Apple silicon.
 The stdio SDK and signed-client tests checked the error flag, public code,
 request ID and audit outcome for a successful read, a catalog refusal, a
-native database denial and a transient failure. The signed MySQL rehearsal
-also distinguished a denied observer from an entitled reader using the wrong CA.
+native database denial and a transient failure. To exercise a native denial
+through the signed router, a fixture callback passed a catalog that included
+the protected table directly to `Tools.Execute`. MySQL enforced the reader's
+grant. The count, the catalog refusal and the TLS failure with an unrelated
+CA went through `Executor.Handle`. The router denied the observer before
+invoking the executor.
 
 In `make db-mcp-demo`, the compiled server withheld a MySQL read in 259 ms
 with stderr full. A subsequent `whoami` returned `unavailable` in 0.53 ms.

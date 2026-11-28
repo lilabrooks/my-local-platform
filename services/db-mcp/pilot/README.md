@@ -26,7 +26,8 @@ failure that withholds the rows from the caller. Correlate both components
 by request ID. The pilot verifier requires a healthy audit record for each
 expected outcome. An unverified identity still receives HTTP 403. If the
 router recovers from a failed audit of that denial, it records
-`audit_state: "response_denied"`. [Audit failures and recovery](../README.md#when-the-audit-destination-stops-reading)
+`audit_state: "response_denied"` with `denied` in both `attempted_outcome`
+and `outcome`. [Audit failures and recovery](../README.md#when-the-audit-destination-stops-reading)
 
 `make db-mcp-test` covers role/session handling, target-scoped tools and the
 audit verifier with delayed, missing and unexpected log records. Terraform

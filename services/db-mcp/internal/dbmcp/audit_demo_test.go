@@ -3,6 +3,7 @@
 package dbmcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -69,7 +70,7 @@ func TestDemoAuditPipe(t *testing.T) {
 			}
 			rec = auditRecord{}
 		}
-		if rec.Outcome != "unavailable" || rec.AuditState != "response_withheld" || rec.Rows != nil {
+		if rec.Outcome != "unavailable" || rec.AttemptedOutcome != "ok" || rec.AuditState != "response_withheld" || rec.Rows != nil {
 			t.Fatalf("missing terminal failure record: %+v", rec)
 		}
 		// A reader can observe the correction just before the writer resumes
@@ -114,6 +115,41 @@ func TestDemoAuditPipe(t *testing.T) {
 			t.Fatal("disconnected pipe returned metadata")
 		}
 	})
+}
+
+func TestDemoAuditCorrectionAfterNativeDenial(t *testing.T) {
+	catalog := demoCatalog(t)
+	// Admit the table in the fixture catalog so MySQL makes the permission decision.
+	catalog.byName["demo-mysql"].Objects["meter_events"] = []string{"watts"}
+	tools, err := LoadTools()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	firstWrite := true
+	sink := NewAuditSink(auditWriterFunc(func(line []byte) (int, error) {
+		if firstWrite {
+			firstWrite = false
+			return 0, io.ErrClosedPipe
+		}
+		return log.Write(line)
+	}))
+	const id = "fixture-denial"
+	args := json.RawMessage(`{"target":"demo-mysql","database":"meter_demo","sql":"SELECT watts FROM meter_events"}`)
+	reply, err := tools.Execute(t.Context(), catalog, sink.Reserve(), "fixture-user", id, "run_sql", args)
+	if err != nil || !bytes.Equal(reply, AuditUnavailable(id)) {
+		t.Fatalf("expected the audit refusal for %s, got %s (%v)", id, reply, err)
+	}
+	waitAuditSlot(t, sink).Release()
+
+	var record auditRecord
+	if err := json.Unmarshal(log.Bytes(), &record); err != nil {
+		t.Fatalf("expected one correction after the zero-byte write: %v", err)
+	}
+	if record.ID != id || record.AttemptedOutcome != "denied" || record.Outcome != "unavailable" ||
+		record.AuditState != "response_withheld" || record.Rows != nil {
+		t.Fatalf("recovered audit lost the native denial: %+v", record)
+	}
 }
 
 // Fill the test pipe before starting the server so a single ordinary request

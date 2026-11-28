@@ -32,13 +32,14 @@ func (w *stalledPilotAudit) Write(line []byte) (int, error) {
 	return len(line), nil
 }
 
-func (w *stalledPilotAudit) expect(t *testing.T, requestID, operation, outcome, auditState string) {
+func (w *stalledPilotAudit) expect(t *testing.T, requestID, operation string, want auditEvent) {
 	t.Helper()
 	select {
 	case line := <-w.lines:
 		var event auditEvent
 		if json.Unmarshal(line, &event) != nil || event.RequestID != requestID || event.Caller == "" || event.Operation != operation ||
-			event.Target != TargetName || event.Outcome != outcome || event.AuditState != auditState ||
+			event.Target != TargetName || event.Outcome != want.Outcome ||
+			event.AuditState != want.AuditState || event.AttemptedOutcome != want.AttemptedOutcome ||
 			bytes.Contains(line, []byte("SELECT")) || bytes.Contains(line, []byte("fixture value")) {
 			t.Fatalf("wrong audit metadata: %s", line)
 		}
@@ -98,11 +99,11 @@ func TestSignedRouterWithholdsResultsOnAuditFailure(t *testing.T) {
 			}
 			resume()
 			id := first["request_id"].(string)
-			w.expect(t, id, "run_sql", attempted, "")
-			w.expect(t, id, "run_sql", "unavailable", "response_withheld")
+			w.expect(t, id, "run_sql", auditEvent{Outcome: attempted})
+			w.expect(t, id, "run_sql", auditEvent{Outcome: "unavailable", AuditState: "response_withheld", AttemptedOutcome: attempted})
 			waitForAuditRecovery(t, r.audit)
 			again := toolCall(t, reader, "run_sql", countArgs, attempted)
-			w.expect(t, again["request_id"].(string), "run_sql", attempted, "")
+			w.expect(t, again["request_id"].(string), "run_sql", auditEvent{Outcome: attempted})
 			if dispatches.Load() != 2 {
 				t.Fatal("router did not resume dispatch")
 			}
@@ -139,11 +140,11 @@ func TestSignedExecutorRefusesBeforeCredentialDuringAuditOutage(t *testing.T) {
 	}
 	resume()
 	id := first["request_id"].(string)
-	w.expect(t, id, "list_databases", "ok", "")
-	w.expect(t, id, "list_databases", "unavailable", "response_withheld")
+	w.expect(t, id, "list_databases", auditEvent{Outcome: "ok"})
+	w.expect(t, id, "list_databases", auditEvent{Outcome: "unavailable", AuditState: "response_withheld", AttemptedOutcome: "ok"})
 	waitForAuditRecovery(t, executor.Audit)
 	ok := toolCall(t, reader, "list_databases", args, "ok")
-	w.expect(t, ok["request_id"].(string), "list_databases", "ok", "")
+	w.expect(t, ok["request_id"].(string), "list_databases", auditEvent{Outcome: "ok"})
 	if lookups.Load() != 2 || ok["databases"] == nil {
 		t.Fatal("executor did not resume normal metadata access")
 	}
@@ -167,12 +168,15 @@ func TestRouterAuditOutagePreservesUnauthenticatedDenial(t *testing.T) {
 		t.Fatal("unverified identity did not retain its original denial")
 	}
 	resume()
-	for _, marker := range []string{"", "response_denied"} {
+	for _, want := range []auditEvent{
+		{Outcome: "denied"},
+		{Outcome: "denied", AuditState: "response_denied", AttemptedOutcome: "denied"},
+	} {
 		select {
 		case line := <-w.lines:
 			var event auditEvent
-			if json.Unmarshal(line, &event) != nil || event.RequestID != result.ID || event.Outcome != "denied" ||
-				event.Caller != "" || event.RoleID != "" || event.AuditState != marker {
+			if json.Unmarshal(line, &event) != nil || event.RequestID != result.ID || event.Outcome != want.Outcome ||
+				event.Caller != "" || event.RoleID != "" || event.AuditState != want.AuditState || event.AttemptedOutcome != want.AttemptedOutcome {
 				t.Fatalf("unexpected denial audit: %s", line)
 			}
 		case <-time.After(2 * time.Second):

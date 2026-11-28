@@ -76,13 +76,14 @@ func (r *Router) identity(e events.LambdaFunctionURLRequest) (caller, role strin
 }
 
 type auditEvent struct {
-	RequestID  string `json:"request_id"`
-	Caller     string `json:"caller,omitempty"`
-	RoleID     string `json:"role_id,omitempty"`
-	Operation  string `json:"operation"`
-	Target     string `json:"target,omitempty"`
-	Outcome    string `json:"outcome"`
-	AuditState string `json:"audit_state,omitempty"`
+	RequestID        string `json:"request_id"`
+	Caller           string `json:"caller,omitempty"`
+	RoleID           string `json:"role_id,omitempty"`
+	Operation        string `json:"operation"`
+	Target           string `json:"target,omitempty"`
+	Outcome          string `json:"outcome"`
+	AttemptedOutcome string `json:"attempted_outcome,omitempty"`
+	AuditState       string `json:"audit_state,omitempty"`
 }
 
 func failure(id, code, message string) json.RawMessage {
@@ -122,6 +123,7 @@ func (r *Router) Handle(ctx context.Context, e events.LambdaFunctionURLRequest) 
 	}
 	if slot != nil {
 		terminal := record
+		terminal.AttemptedOutcome = record.Outcome
 		terminal.AuditState = "response_denied"
 		if caller != "" {
 			terminal.Outcome = "unavailable"

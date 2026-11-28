@@ -45,16 +45,17 @@ type arguments struct {
 	Pipeline   []json.RawMessage `json:"pipeline"`
 }
 type auditRecord struct {
-	ID         string `json:"request_id"`
-	Operation  string `json:"operation"`
-	Caller     string `json:"caller"`
-	Target     string `json:"target,omitempty"`
-	Object     string `json:"object,omitempty"`
-	Outcome    string `json:"outcome"`
-	AuditState string `json:"audit_state,omitempty"`
-	Rows       *int   `json:"rows,omitempty"`
-	Bytes      int    `json:"bytes"`
-	Elapsed    int64  `json:"elapsed_ms"`
+	ID               string `json:"request_id"`
+	Operation        string `json:"operation"`
+	Caller           string `json:"caller"`
+	Target           string `json:"target,omitempty"`
+	Object           string `json:"object,omitempty"`
+	Outcome          string `json:"outcome"`
+	AttemptedOutcome string `json:"attempted_outcome,omitempty"`
+	AuditState       string `json:"audit_state,omitempty"`
+	Rows             *int   `json:"rows,omitempty"`
+	Bytes            int    `json:"bytes"`
+	Elapsed          int64  `json:"elapsed_ms"`
 }
 type application struct {
 	catalog *Catalog
@@ -240,6 +241,7 @@ func (app *application) call(parent context.Context, name string, shape *jsonsch
 	record.Bytes, record.Elapsed = len(output), time.Since(start).Milliseconds()
 	unavailable := AuditUnavailable(requestID)
 	terminal := record
+	terminal.AttemptedOutcome = record.Outcome
 	terminal.AuditState = "response_withheld"
 	terminal.Outcome, terminal.Rows, terminal.Bytes = "unavailable", nil, len(unavailable)
 	if !audit.Record(record, terminal) {
