@@ -62,7 +62,7 @@ The module race tests and the offline CloudWatch receipt tests passed. All
 nine Terraform provider-mocked plans passed, including the default MySQL
 path, both new private ports, a selected PostgreSQL router and rejection
 of an unknown engine. [Signed checks](../internal/pilot/packaged_test.go) ·
-[Terraform contracts](../../../infra/terraform/envs/db-mcp-pilot/tests/pilot.tftest.hcl)
+[Terraform contracts](https://github.com/lilabrooks/my-local-platform/blob/4617c73a581bd7587fee9a638d7b8b63965b822a/infra/terraform/envs/db-mcp-pilot/tests/pilot.tftest.hcl)
 
 ## Before a personal AWS run
 

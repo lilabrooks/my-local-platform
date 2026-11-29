@@ -136,13 +136,14 @@ and [ECS service startup ordering](https://docs.aws.amazon.com/AmazonECS/latest/
    backend enables encryption and locking.
    Use this entry point before reviewing a plan or starting teardown. Capture
    the empty pilot inventory before creating anything.
-2. In [the pilot Terraform root](../../../infra/terraform/envs/db-mcp-pilot),
+2. In `infra/terraform/envs/db-mcp-pilot` of the reviewed upstream checkout,
    supply the operator's account-local **IAM role or user ARN** and
    `router_zip`. Record the resolved region, state key and package hash in
    the saved plan. The identity stage contains the router, caller roles and
    logging. Supplying `fixture_bundle = { path = ..., sha256 = ... }` adds
    the private package bucket and object. Leave `hourly` null at this stage.
    Apply only the reviewed plan under the staging approval.
+   [Pilot Terraform root](https://github.com/lilabrooks/my-local-platform/tree/4617c73a581bd7587fee9a638d7b8b63965b822a/infra/terraform/envs/db-mcp-pilot)
 3. Use the two returned role ARNs in separate named AWS profiles with the
    approved source profile. Set a distinct, fixed `role_session_name` in
    each so the CLI and Go SDK report the same session ARN. Export
@@ -271,7 +272,7 @@ Continue cleanup beyond the reserve when necessary. Lambda can take up to
 20 minutes to release an unused network interface. Verify the existing
 M4 inventory before ending the session and check delayed billing separately.
 [Lambda ENI lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html)
-and [shared application validation](../../../docs/application-validation.md)
+and [shared application validation](https://github.com/lilabrooks/my-local-platform/blob/4617c73a581bd7587fee9a638d7b8b63965b822a/docs/application-validation.md)
 
 ### Private MySQL result, November 28, 2026
 
