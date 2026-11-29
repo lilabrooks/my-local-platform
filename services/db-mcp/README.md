@@ -143,12 +143,26 @@ from a server that received the command. Driver messages can contain query
 values, so the application supplies its own messages. An iteration or decode
 error discards any rows already collected for that read.
 
-The server applies a 50-row limit and a 32 KiB compact UTF-8 limit to its
-logical tool response, including metadata. It removes whole rows to fit and
-reports truncation. Drivers may receive larger values before the response
-is sized. Tool arguments are limited to 64 KiB and SQL text to 8,000 bytes.
-Query timeouts are 15 seconds. The server marks database values
-as untrusted content.
+The server returns up to 50 whole rows in order. The compact UTF-8 response,
+including metadata, can occupy at most 32 KiB. If the first row is too wide,
+the result has `rows: []` and `truncated: true`. A genuinely empty result
+has `truncated: false`. Select fewer fields to recover a smaller projection.
+Drivers can receive a full native row or batch before the response is sized.
+
+A JSON object such as `{"unavailable_value":"non_scalar"}` marks a withheld
+field. Other reasons are `non_finite`, `invalid_text` and `ambiguous_date`
+for MySQL's zero time. Null and the literal text `[non-scalar]` retain their
+ordinary meanings. Large integer tokens require a client that parses them
+exactly. SQL DECIMAL and NUMERIC values delivered as text preserve their digits.
+
+Both stdio modes accept up to 64 KiB of encoded tool arguments, including
+whitespace and escapes. Larger arguments return an MCP tool error with code
+`refused`. The signed bridge issues this refusal locally before retrieving
+credentials, so its reply has no router request ID. The SDK's separate 16 MiB
+inbound frame limit includes the JSON-RPC envelope and client metadata.
+A frame error can close the session. SQL text is limited to 8,000 bytes and
+the query timeout is 15 seconds.
+[Dated request and result checks](validation/2026-11-29-request-results.md)
 
 For your own development database, supply a separate TOML catalog following
 [the example](demo.toml). Create and verify a read-only database login with
