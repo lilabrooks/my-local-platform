@@ -2,10 +2,12 @@
 
 On November 29, 2026, between 15:31:55 and 15:32:20 UTC, one run on macOS
 arm64 compared application work under three conditions on each local
-engine. Every broad count examined all 131,072 synthetic records to return
-8,192. Every indexed count returned 1. The broad calls took longer.
-On all three engines, the database container used more CPU across the
-broad blocks than across the indexed blocks. Only MySQL showed
+engine. Every timed broad count returned 8,192 and every timed indexed
+count returned 1. After recovery, the fixture owner collected one execution
+plan per query shape on each engine. Each broad plan showed a scan of all
+131,072 records. Broad-count p95 was higher on all three engines, and each
+database container used more CPU across the broad blocks than across the
+indexed blocks. Only MySQL showed
 successively higher application pair p95 in the
 application-only, indexed and broad conditions.
 

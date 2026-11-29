@@ -341,10 +341,10 @@ database health and deployment behavior require their own observations.
 
 ### Larger local query comparison
 
-An indexed count and a broad count each returned a single integer on
-131,072 synthetic records. The broad counts scanned the entire data set
-on PostgreSQL, MySQL and MongoDB. The independent application's read
-and write timings varied by engine.
+On PostgreSQL, MySQL and MongoDB, every timed indexed count returned 1 and
+every timed broad count returned 8,192. After recovery, the broad-query
+plan on each engine showed a scan of all 131,072 records. The independent
+application's read and write timings varied by engine.
 [Workload, plans and results](scale/results/2026-11-29/README.md)
 
 ### Local multi-user baseline
