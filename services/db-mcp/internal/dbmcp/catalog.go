@@ -74,13 +74,13 @@ func LoadCatalog(path string) (*Catalog, error) {
 	return newCatalog(config.Targets, directory)
 }
 
-// NewMySQLReader uses an executor-owned credential in memory. The configured
+// NewPilotReader uses an executor-owned credential in memory. The configured
 // target always verifies the server certificate and its hostname.
-func NewMySQLReader(name, host string, port int, caFile, password string) (*Catalog, error) {
+func NewPilotReader(engine, name, host string, port int, caFile, password string) (*Catalog, error) {
 	if caFile == "" || password == "" {
 		return nil, errors.New("the pilot needs a private CA and reader credential")
 	}
-	return newCatalog([]*Target{{Name: name, Engine: "mysql", Environment: "test", Host: host,
+	return newCatalog([]*Target{{Name: name, Engine: engine, Environment: "test", Host: host,
 		Port: port, Database: "meter_demo", Username: "meter_reader", TLS: "verify", CAFile: caFile,
 		passwordValue: password, Objects: map[string][]string{"readings": {"sequence_no", "station", "state", "watts"}}}}, "")
 }

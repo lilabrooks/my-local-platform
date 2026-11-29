@@ -1,4 +1,4 @@
-# Dummy files exercise the plan's hash checks. Packaging and real MySQL TLS
+# Dummy files exercise the plan's hash checks. Packaging and engine TLS
 # are verified separately by db-mcp-pilot-test.
 mock_provider "aws" {
   override_during = plan
@@ -29,6 +29,8 @@ run "identity_only" {
       length(module.hourly) == 0 && length(aws_s3_bucket.fixture) == 0 &&
       aws_lambda_function_url.router.authorization_type == "AWS_IAM" &&
       aws_lambda_function.router.environment[0].variables.EXECUTOR_ARN == "" &&
+      aws_lambda_function.router.environment[0].variables.PILOT_ENGINE == "mysql" &&
+      output.pilot_engines.router == "mysql" && output.pilot_engines.executor == null &&
       length(jsondecode(aws_iam_role_policy.router.policy).Statement) == 1
     )
     error_message = "The identity stage must have a signed router, no executor permission, bucket or hourly resources."
@@ -61,11 +63,14 @@ run "staging_without_hourly" {
 run "hourly_wiring" {
   command = plan
   variables {
+    pilot_engine   = "postgres"
     hourly         = { ami_id = "ami-0123456789abcdef0", availability_zone_id = "use1-az2", executor_zip = "main.tf" }
     fixture_bundle = { path = "main.tf", sha256 = filesha256("main.tf") }
   }
   assert {
     condition = (length(module.hourly) == 1 &&
+      aws_lambda_function.router.environment[0].variables.PILOT_ENGINE == "postgres" &&
+      output.pilot_engines == { router = "postgres", executor = "postgres" } &&
       jsondecode(aws_iam_role_policy.router.policy).Statement[1].Resource == local.executor_arn &&
     aws_lambda_function.router.environment[0].variables.EXECUTOR_ARN == local.executor_arn)
     error_message = "The router must invoke only the selected private executor."
@@ -137,10 +142,13 @@ run "private_dependency_contract" {
       jsondecode(aws_vpc_endpoint.s3.policy).Statement[0].Principal == "*" &&
       jsondecode(aws_vpc_endpoint.s3.policy).Statement[0].Condition.ArnEquals["aws:PrincipalArn"] == aws_iam_role.fixture.arn &&
       jsondecode(aws_vpc_endpoint.s3.policy).Statement[0].Condition.StringEquals["s3:VersionId"] == var.version_id &&
-      aws_vpc_security_group_ingress_rule.mysql.referenced_security_group_id == aws_security_group.role["executor"].id &&
-      aws_vpc_security_group_ingress_rule.mysql.from_port == 3306 &&
-      contains(aws_lambda_function.executor.vpc_config[0].security_group_ids, aws_security_group.role["executor"].id) &&
+      aws_vpc_security_group_ingress_rule.database.referenced_security_group_id == aws_security_group.role["executor"].id &&
+      aws_vpc_security_group_ingress_rule.database.from_port == 3306 &&
+      aws_lambda_function.executor.environment[0].variables.PILOT_ENGINE == "mysql" &&
       aws_lambda_function.executor.environment[0].variables.MYSQL_HOST == aws_instance.fixture.private_ip &&
+      strcontains(aws_instance.fixture.user_data, "mysql-container.sh") &&
+      contains(aws_lambda_function.executor.vpc_config[0].security_group_ids, aws_security_group.role["executor"].id) &&
+      aws_lambda_function.executor.environment[0].variables.DATABASE_HOST == aws_instance.fixture.private_ip &&
       jsondecode(aws_iam_role_policy.executor.policy).Statement[0].Action == "secretsmanager:GetSecretValue" &&
       jsondecode(aws_iam_role_policy.fixture.policy).Statement[1].Action == "secretsmanager:PutSecretValue" &&
       strcontains(aws_instance.fixture.user_data, base64encode(var.version_id)) &&
@@ -163,5 +171,75 @@ run "private_dependency_contract" {
       }
     )
     error_message = "The Secrets Manager endpoint must bind writes to the fixture role and reads to the executor role on the single reader secret, using exact principal ARN conditions."
+  }
+}
+
+run "refuse_unknown_engine" {
+  command = plan
+  variables { pilot_engine = "other" }
+  expect_failures = [var.pilot_engine]
+}
+
+run "postgres_hourly_wiring" {
+  command = plan
+  module { source = "./hourly" }
+  variables {
+    account              = join("", ["0000", "0000", "0001"])
+    reader_role          = "AROAFIXTURE"
+    engine               = "postgres"
+    ami_id               = "ami-0123456789abcdef0"
+    availability_zone_id = "use1-az4"
+    executor_zip         = "main.tf"
+    bucket               = "fixture-test"
+    object_key           = "fixture/test.tar"
+    version_id           = "immutable-test-version"
+    bundle_sha256        = filesha256("main.tf")
+  }
+  assert {
+    condition = (
+      aws_vpc_security_group_ingress_rule.database.from_port == 5432 &&
+      aws_vpc_security_group_ingress_rule.database.to_port == 5432 &&
+      aws_vpc_security_group_egress_rule.database.from_port == 5432 &&
+      aws_vpc_security_group_egress_rule.database.to_port == 5432 &&
+      aws_lambda_function.executor.environment[0].variables.PILOT_ENGINE == "postgres" &&
+      output.pilot_engine == aws_lambda_function.executor.environment[0].variables.PILOT_ENGINE &&
+      aws_lambda_function.executor.environment[0].variables.DATABASE_HOST == aws_instance.fixture.private_ip &&
+      !aws_instance.fixture.associate_public_ip_address &&
+      strcontains(aws_instance.fixture.user_data, "postgres-container.sh") &&
+      strcontains(aws_instance.fixture.user_data, "10.73.0.10:5432:5432")
+    )
+    error_message = "The private postgres fixture, network port and executor must select the same engine."
+  }
+}
+
+run "mongodb_hourly_wiring" {
+  command = plan
+  module { source = "./hourly" }
+  variables {
+    account              = join("", ["0000", "0000", "0001"])
+    reader_role          = "AROAFIXTURE"
+    engine               = "mongodb"
+    ami_id               = "ami-0123456789abcdef0"
+    availability_zone_id = "use1-az4"
+    executor_zip         = "main.tf"
+    bucket               = "fixture-test"
+    object_key           = "fixture/test.tar"
+    version_id           = "immutable-test-version"
+    bundle_sha256        = filesha256("main.tf")
+  }
+  assert {
+    condition = (
+      aws_vpc_security_group_ingress_rule.database.from_port == 27017 &&
+      aws_vpc_security_group_ingress_rule.database.to_port == 27017 &&
+      aws_vpc_security_group_egress_rule.database.from_port == 27017 &&
+      aws_vpc_security_group_egress_rule.database.to_port == 27017 &&
+      aws_lambda_function.executor.environment[0].variables.PILOT_ENGINE == "mongodb" &&
+      output.pilot_engine == aws_lambda_function.executor.environment[0].variables.PILOT_ENGINE &&
+      aws_lambda_function.executor.environment[0].variables.DATABASE_HOST == aws_instance.fixture.private_ip &&
+      !aws_instance.fixture.associate_public_ip_address &&
+      strcontains(aws_instance.fixture.user_data, "mongodb-container.sh") &&
+      strcontains(aws_instance.fixture.user_data, "10.73.0.10:27017:27017")
+    )
+    error_message = "The private mongodb fixture, network port and executor must select the same engine."
   }
 }

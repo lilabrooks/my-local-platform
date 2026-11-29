@@ -10,6 +10,7 @@ import (
 
 type Executor struct {
 	Tools                             *dbmcp.Tools
+	Engine                            Engine
 	Account, ReaderRole, Host, CAFile string
 	Port                              int
 	Password                          func(context.Context) (string, error)
@@ -22,7 +23,7 @@ func (e *Executor) Handle(ctx context.Context, call Invocation) (json.RawMessage
 		return nil, errors.New("invalid router invocation")
 	}
 	target, err := e.Tools.Target(call.Tool, call.Arguments)
-	if err != nil || target != TargetName {
+	if e.Engine.Port() == 0 || err != nil || target != e.Engine.Target() {
 		return nil, errors.New("invalid executor target or tool")
 	}
 	slot := e.Audit.Reserve()
@@ -34,7 +35,7 @@ func (e *Executor) Handle(ctx context.Context, call Invocation) (json.RawMessage
 	if err != nil {
 		return nil, errors.New("reader credential unavailable")
 	}
-	catalog, err := dbmcp.NewMySQLReader(TargetName, e.Host, e.Port, e.CAFile, password)
+	catalog, err := dbmcp.NewPilotReader(string(e.Engine), e.Engine.Target(), e.Host, e.Port, e.CAFile, password)
 	if err != nil {
 		return nil, errors.New("invalid reader configuration")
 	}

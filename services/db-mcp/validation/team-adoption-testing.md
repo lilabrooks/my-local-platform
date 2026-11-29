@@ -173,7 +173,9 @@ and rows ordered by the aliased column on MySQL. [SQL ordering tests][ordering]
 Document visible differences in the user contract. For a promised replica
 freshness bound, commit a marker through the native application, time its
 first appearance through the MCP and record the serving member and observed
-lag. [Cross-engine semantics][semantics]
+lag. The standalone fixtures include a six-row comparison and a MySQL
+daylight-saving example you can repeat on your reader.
+[Measured local answers][local-semantics] · [Replica follow-up][semantics]
 
 ## Verify the selected engine and hosting topology
 
@@ -310,11 +312,11 @@ sample shows no storage reads, record that outcome and end the run.
    dataset or documented tool refusal. Role-session
    names are caller-chosen in the pilot. Validate attribution even when two
    people share an AWS role. Upstream's `TestSignedAdvertisedToolAuthorization`
-   counts executor dispatches for every advertised tool. `TestPilotMySQL`
-   separately checks credential lookup for allowed and denied `run_sql`.
+   counts executor dispatches for every advertised tool. `TestPackagedPilot`
+   checks credential lookup for signed SQL or MongoDB reads with the selected fixture.
    For team staging, also exercise a target-scoped tool on an engine that
    cannot serve it and verify the documented refusal. [Signed router tests][tools]
-   · [MySQL pilot test][lookup] · [Attribution and revocation][revocation]
+   · [Packaged pilot test][lookup] · [Attribution and revocation][revocation]
 2. **Withdraw one grant with sessions still open.** Remove Alice's grant on
    the shared target while the upstream session and pool remain warm. By the
    agreed cutoff, Alice loses discovery and direct reads on that target,
@@ -358,6 +360,7 @@ limits and carry forward dated results for unchanged paths.
 [baseline]: ../baseline/results/2026-11-28-pooled/README.md
 [validation]: https://github.com/lilabrooks/my-local-platform/blob/a163fca612eb97907679380eeb036de06237fa8d/docs/application-validation.md
 [semantics]: https://github.com/lilabrooks/my-local-platform/issues/195
+[local-semantics]: 2026-11-29-answer-semantics.md
 [deployment]: https://github.com/lilabrooks/my-local-platform/issues/196
 [capacity]: https://github.com/lilabrooks/my-local-platform/issues/198
 [revocation]: https://github.com/lilabrooks/my-local-platform/issues/205
@@ -365,7 +368,7 @@ limits and carry forward dated results for unchanged paths.
 [impact]: https://github.com/lilabrooks/my-local-platform/pull/217
 [impactrecord]: https://github.com/lilabrooks/my-local-platform/blob/daa12f3b7544209ec11eda89db6754005e254ad8/services/db-mcp/validation/2026-11-29-application-impact.md
 [tools]: ../internal/pilot/router_test.go
-[lookup]: ../internal/pilot/mysql_test.go
+[lookup]: ../internal/pilot/packaged_test.go
 [starter]: ../README.md#download-the-standalone-starter
 [ordering]: ../internal/dbmcp/null_order_demo_test.go
 [large]: https://github.com/lilabrooks/my-local-platform/pull/219

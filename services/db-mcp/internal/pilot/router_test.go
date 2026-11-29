@@ -51,7 +51,7 @@ func newTools(t *testing.T) *dbmcp.Tools {
 func TestRoleBoundary(t *testing.T) {
 	var log bytes.Buffer
 	tools := newTools(t)
-	r, err := NewRouter(tools, testAccount, testReader, testObserver, nil, &log)
+	r, err := NewRouter(tools, MySQL, testAccount, testReader, testObserver, nil, &log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,13 +105,12 @@ func TestRoleBoundary(t *testing.T) {
 // This test transport verifies the actual Go signer's request at a local TLS
 // endpoint using two fixture credentials, then supplies the corresponding URL
 // event. Only AWS can establish its live IAM and function invocation behavior.
-func signedHarness(t *testing.T, router *Router) func(string) *mcp.ClientSession {
-	t.Helper()
-	keys := map[string]aws.Credentials{}
-	for _, role := range []string{testReader, testObserver} {
-		keys[role] = aws.Credentials{AccessKeyID: role, SecretAccessKey: "fixture-only-signing-material", SessionToken: "fixture-token"}
-	}
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func fixtureKey(role string) aws.Credentials {
+	return aws.Credentials{AccessKeyID: role, SecretAccessKey: "fixture-only-signing-material", SessionToken: "fixture-token"}
+}
+
+func signedHandler(router *Router) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, err := io.ReadAll(r.Body)
 		if err != nil {
 			http.Error(w, "bad body", http.StatusBadRequest)
@@ -124,7 +123,8 @@ func signedHarness(t *testing.T, router *Router) func(string) *mcp.ClientSession
 		}
 		hash := sha256.Sum256(b)
 		sum := hex.EncodeToString(hash[:])
-		for role, key := range keys {
+		for _, role := range []string{testReader, testObserver} {
+			key := fixtureKey(role)
 			candidate, _ := http.NewRequestWithContext(r.Context(), r.Method, "https://"+r.Host+r.URL.RequestURI(), bytes.NewReader(b))
 			candidate.Header.Set("Content-Type", "application/json")
 			candidate.Header.Set("X-Amz-Content-Sha256", sum)
@@ -145,10 +145,15 @@ func signedHarness(t *testing.T, router *Router) func(string) *mcp.ClientSession
 			return
 		}
 		http.Error(w, "signature rejected", http.StatusForbidden)
-	}))
+	})
+}
+
+func signedHarness(t *testing.T, router *Router) func(string) *mcp.ClientSession {
+	t.Helper()
+	server := httptest.NewTLSServer(signedHandler(router))
 	t.Cleanup(server.Close)
 	return func(role string) *mcp.ClientSession {
-		k := keys[role]
+		k := fixtureKey(role)
 		client := signedClient{server.URL, "us-east-1", credentials.NewStaticCredentialsProvider(k.AccessKeyID, k.SecretAccessKey, k.SessionToken), server.Client(), v4.NewSigner()}
 		s := router.tools.Server(client.call)
 		a, b := mcp.NewInMemoryTransports()
@@ -196,7 +201,7 @@ func TestSignedAdvertisedToolAuthorization(t *testing.T) {
 		dispatches.Add(1)
 		return success(call.RequestID, map[string]any{"routed_tool": call.Tool, "routed_role": call.RoleID}), nil
 	}
-	r, err := NewRouter(newTools(t), testAccount, testReader, testObserver, invoke, io.Discard)
+	r, err := NewRouter(newTools(t), MySQL, testAccount, testReader, testObserver, invoke, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +248,7 @@ func TestSignedAdvertisedToolAuthorization(t *testing.T) {
 			case "list_targets":
 				empty := toolCall(t, observer, name, args, "ok")["targets"]
 				allowed := toolCall(t, reader, name, args, "ok")["targets"]
-				want := []any{map[string]any{"target": TargetName, "engine": "mysql", "environment": "test"}}
+				want := []any{map[string]any{"target": MySQL.Target(), "engine": "mysql", "environment": "test"}}
 				if !reflect.DeepEqual(empty, []any{}) || !reflect.DeepEqual(allowed, want) {
 					t.Fatalf("unexpected targets: observer=%v reader=%v", empty, allowed)
 				}
@@ -273,7 +278,7 @@ func TestSignedAdvertisedToolAuthorization(t *testing.T) {
 
 func TestSignedReaderReceivesBusy(t *testing.T) {
 	var log bytes.Buffer
-	r, err := NewRouter(newTools(t), testAccount, testReader, testObserver, func(_ context.Context, c Invocation) (json.RawMessage, error) {
+	r, err := NewRouter(newTools(t), MySQL, testAccount, testReader, testObserver, func(_ context.Context, c Invocation) (json.RawMessage, error) {
 		return failure(c.RequestID, "busy", "The database reader is at capacity. Retry later."), nil
 	}, &log)
 	if err != nil {
@@ -288,13 +293,13 @@ func TestSignedReaderReceivesBusy(t *testing.T) {
 
 func TestExecutorRejectsBeforeSecret(t *testing.T) {
 	accessed := false
-	e := Executor{Tools: newTools(t), Account: testAccount, ReaderRole: testReader, Password: func(context.Context) (string, error) { accessed = true; return "", errors.New("unused") }}
+	e := Executor{Engine: MySQL, Tools: newTools(t), Account: testAccount, ReaderRole: testReader, Password: func(context.Context) (string, error) { accessed = true; return "", errors.New("unused") }}
 	request := Invocation{strings.Repeat("0", 32), "arn:aws:sts::" + testAccount + ":assumed-role/test/session", testObserver, "run_sql", json.RawMessage(countArgs)}
 	if _, err := e.Handle(t.Context(), request); err == nil {
 		t.Fatal("observer reached the reader")
 	}
 	request.RoleID = testReader
-	request.Arguments = json.RawMessage(strings.ReplaceAll(countArgs, TargetName, "unknown"))
+	request.Arguments = json.RawMessage(strings.ReplaceAll(countArgs, MySQL.Target(), "unknown"))
 	if _, err := e.Handle(t.Context(), request); err == nil || accessed {
 		t.Fatal("invalid target reached secret retrieval")
 	}

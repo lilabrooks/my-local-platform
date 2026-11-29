@@ -523,15 +523,20 @@ and [#205](https://github.com/lilabrooks/my-local-platform/issues/205).
 private EC2-hosted MySQL instance, and the router denied the observer the
 same query. [Personal AWS results](pilot/README.md#private-mysql-result-november-28-2026)
 
-Use `make db-mcp-pilot-test` to repeat the signed client and verified-TLS MySQL
-check on a random loopback port. The entitled role counted 32 ready readings.
+Use `make db-mcp-pilot-test` to rehearse signed MySQL reads locally. Set
+`PILOT_ENGINE=postgres` or `PILOT_ENGINE=mongodb` for PostgreSQL or
+self-hosted MongoDB. Each run uses a single private-TLS fixture on a random
+loopback port. The entitled role counted 32 ready readings.
 The observer discovered zero targets and received a denial on the same query
 before the executor obtained a credential. A different CA caused the entitled
 reader's connection to fail. The local `--catalog` showcase still uses the
 user label of the machine that launches the process.
 
-The [personal pilot runbook](pilot/README.md) covers the cheap identity stage,
-the separately approved hourly MySQL session, cost assumptions and cleanup.
+The next personal AWS pilot requires fresh live runs on MySQL, PostgreSQL
+and self-hosted MongoDB at one reviewed revision. Verify each deployment's
+reader count, observer denial and teardown before starting the next.
+[Three-engine pilot runbook](pilot/README.md#three-engine-live-pilot) ·
+[Local signed rehearsal results](validation/2026-11-29-signed-pilot-engines.md)
 
 Use the [team adoption testing guide](validation/team-adoption-testing.md) in
 your staging environment to verify engineer access, measure how concurrent MCP

@@ -1,4 +1,4 @@
-// Package pilot connects a signed Lambda function URL to one private MySQL reader.
+// Package pilot connects a signed Lambda function URL to one private database reader.
 package pilot
 
 import (
@@ -16,7 +16,6 @@ import (
 	"github.com/lilabrooks/my-local-platform/db-mcp/internal/dbmcp"
 )
 
-const TargetName = "pilot-mysql"
 const toolPath = "/tools/"
 
 var (
@@ -39,16 +38,20 @@ type Invoke func(context.Context, Invocation) (json.RawMessage, error)
 
 type Router struct {
 	tools                     *dbmcp.Tools
+	engine                    Engine
 	account, reader, observer string
 	invoke                    Invoke
 	audit                     *dbmcp.AuditSink
 }
 
-func NewRouter(tools *dbmcp.Tools, account, reader, observer string, invoke Invoke, audit io.Writer) (*Router, error) {
+func NewRouter(tools *dbmcp.Tools, engine Engine, account, reader, observer string, invoke Invoke, audit io.Writer) (*Router, error) {
+	if engine.Port() == 0 {
+		return nil, errors.New("configure one supported pilot engine")
+	}
 	if !accountPattern.MatchString(account) || !rolePattern.MatchString(reader) || !rolePattern.MatchString(observer) || reader == observer {
 		return nil, errors.New("configure the pilot account and two distinct IAM role IDs")
 	}
-	return &Router{tools: tools, account: account, reader: reader, observer: observer, invoke: invoke, audit: dbmcp.NewAuditSink(audit)}, nil
+	return &Router{tools: tools, engine: engine, account: account, reader: reader, observer: observer, invoke: invoke, audit: dbmcp.NewAuditSink(audit)}, nil
 }
 
 func roleSession(account, arn string) string {
@@ -149,14 +152,14 @@ func (r *Router) route(ctx context.Context, a *auditEvent, args json.RawMessage)
 	case "list_targets":
 		targets := []map[string]string{}
 		if granted {
-			targets = append(targets, map[string]string{"target": TargetName, "engine": "mysql", "environment": "test"})
+			targets = append(targets, map[string]string{"target": r.engine.Target(), "engine": string(r.engine), "environment": "test"})
 		}
 		return success(id, map[string]any{"targets": targets}), "ok"
 	}
-	if !granted || target != TargetName {
+	if !granted || target != r.engine.Target() {
 		return failure(id, "denied", "Target unavailable to this caller."), "denied"
 	}
-	a.Target = TargetName
+	a.Target = r.engine.Target()
 	if r.invoke != nil {
 		body, err := r.invoke(ctx, Invocation{id, a.Caller, a.RoleID, a.Operation, args})
 		if err == nil && len(body) <= dbmcp.ByteLimit {

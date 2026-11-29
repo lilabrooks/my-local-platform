@@ -101,6 +101,9 @@ func TestDemoStdio(t *testing.T) {
 		c.call(t, "", "run_sql", with(args, document{"sql": "SELECT watts FROM readings", "maxRows": 1}), false)
 		callSQL("SELECT state FROM readings WHERE state=?", []any{nil}, false)
 		if target.Engine == "postgres" {
+			for _, sql := range []string{"SELECT COUNT(*) FROM readings WHERE station = 0", "SELECT COUNT(*) FROM readings WHERE watts > 'abc'"} {
+				c.callOutcome(t, target.Name, "run_sql", with(args, document{"sql": sql}), "invalid_query")
+			}
 			badValue := with(args, document{"sql": "SELECT watts FROM readings WHERE watts=?", "params": []any{"sentinel-private-value"}})
 			failed := c.callOutcome(t, target.Name, "run_sql", badValue, "invalid_query")
 			if strings.Contains(failed["message"].(string), "sentinel-private-value") {
@@ -114,6 +117,7 @@ func TestDemoStdio(t *testing.T) {
 			for _, value := range []string{"abc", "10"} {
 				callSQL("SELECT watts FROM readings WHERE watts > ?", []any{value}, false)
 			}
+			callSQL("SELECT COUNT(*) FROM readings WHERE watts > 'abc'", nil, false)
 			callSQL("SELECT watts FROM readings WHERE watts > '10'", nil, false)
 			badPlan := c.call(t, target.Name, "explain_query", with(args, document{"sql": "SELECT watts FROM readings WHERE station = 0"}), false)
 			checkJSON(t, badPlan["message"], `"Use a value compatible with the MySQL column type."`)
@@ -149,6 +153,9 @@ func TestDemoStdio(t *testing.T) {
 	ordinary := c.call(t, mongoTarget, "mongo_count", with(args, document{"filter": document{"watts": document{"$gt": 0.1}}}), true)
 	checkJSON(t, ordinary["count"], "64")
 	checkJSON(t, c.call(t, mongoTarget, "mongo_count", with(args, document{"filter": document{"watts": document{"$gt": 10.5}}}), true)["count"], "63")
+	for _, filter := range []document{{"station": 0}, {"watts": document{"$gt": "abc"}}} {
+		checkJSON(t, c.call(t, mongoTarget, "mongo_count", with(args, document{"filter": filter}), true)["count"], "0")
+	}
 	// Alphabetizing these keys would return 1 before 2.
 	order := document{"sort": json.RawMessage(`{"state":-1,"sequence_no":1}`), "limit": 2, "projection": document{"sequence_no": 1}}
 	checkJSON(t, c.call(t, mongoTarget, "mongo_find", with(args, order), true)["rows"], `[{"sequence_no":2},{"sequence_no":4}]`)

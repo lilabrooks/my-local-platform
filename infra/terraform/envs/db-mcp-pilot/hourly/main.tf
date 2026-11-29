@@ -8,6 +8,14 @@ terraform {
   }
 }
 variable "account" { type = string }
+variable "engine" {
+  type    = string
+  default = "mysql"
+  validation {
+    condition     = contains(["mysql", "postgres", "mongodb"], var.engine)
+    error_message = "Select mysql, postgres or mongodb."
+  }
+}
 variable "reader_role" { type = string }
 variable "ami_id" { type = string }
 variable "availability_zone_id" { type = string }
@@ -20,6 +28,7 @@ variable "bundle_sha256" { type = string }
 locals {
   name = "mlp-db-mcp"
   ip   = "10.73.0.10"
+  port = lookup({ mysql = 3306, postgres = 5432, mongodb = 27017 }, var.engine, 0)
   eni_actions = ["ec2:CreateNetworkInterface", "ec2:DescribeNetworkInterfaces", "ec2:DescribeSubnets",
   "ec2:DeleteNetworkInterface", "ec2:AssignPrivateIpAddresses", "ec2:UnassignPrivateIpAddresses"]
   executor_arn = "arn:aws:lambda:us-east-1:${var.account}:function:${local.name}-executor"
@@ -56,32 +65,41 @@ resource "aws_subnet" "database" {
   availability_zone_id = var.availability_zone_id
   vpc_id               = aws_vpc.pilot.id
   cidr_block           = "10.73.0.0/27"
-  tags                 = { Name = "${local.name}-mysql" }
+  tags                 = { Name = "${local.name}-${var.engine}" }
 }
 resource "aws_security_group" "role" {
-  for_each    = toset(["executor", "mysql", "secret-endpoint"])
+  for_each    = toset(["executor", var.engine, "secret-endpoint"])
   name        = "${local.name}-${each.key}"
   description = "Private db-mcp pilot ${each.key} connections"
   vpc_id      = aws_vpc.pilot.id
 }
-resource "aws_vpc_security_group_ingress_rule" "mysql" {
-  security_group_id            = aws_security_group.role["mysql"].id
+# Existing MySQL deployments keep their rule state when adopting the engine selector.
+moved {
+  from = aws_vpc_security_group_ingress_rule.mysql
+  to   = aws_vpc_security_group_ingress_rule.database
+}
+moved {
+  from = aws_vpc_security_group_egress_rule.mysql
+  to   = aws_vpc_security_group_egress_rule.database
+}
+resource "aws_vpc_security_group_ingress_rule" "database" {
+  security_group_id            = aws_security_group.role[var.engine].id
   referenced_security_group_id = aws_security_group.role["executor"].id
   ip_protocol                  = "tcp"
-  from_port                    = 3306
-  to_port                      = 3306
-  description                  = "Verified MySQL TLS from the executor"
+  from_port                    = local.port
+  to_port                      = local.port
+  description                  = "Verified database TLS from the executor"
 }
-resource "aws_vpc_security_group_egress_rule" "mysql" {
+resource "aws_vpc_security_group_egress_rule" "database" {
   security_group_id            = aws_security_group.role["executor"].id
-  referenced_security_group_id = aws_security_group.role["mysql"].id
+  referenced_security_group_id = aws_security_group.role[var.engine].id
   ip_protocol                  = "tcp"
-  from_port                    = 3306
-  to_port                      = 3306
-  description                  = "Read the synthetic MySQL view"
+  from_port                    = local.port
+  to_port                      = local.port
+  description                  = "Read the synthetic database view"
 }
 resource "aws_vpc_security_group_ingress_rule" "secret" {
-  for_each                     = toset(["mysql", "executor"])
+  for_each                     = toset([var.engine, "executor"])
   security_group_id            = aws_security_group.role["secret-endpoint"].id
   referenced_security_group_id = aws_security_group.role[each.key].id
   ip_protocol                  = "tcp"
@@ -90,7 +108,7 @@ resource "aws_vpc_security_group_ingress_rule" "secret" {
   description                  = "Private Secrets Manager HTTPS"
 }
 resource "aws_vpc_security_group_egress_rule" "secret" {
-  for_each                     = toset(["mysql", "executor"])
+  for_each                     = toset([var.engine, "executor"])
   security_group_id            = aws_security_group.role[each.key].id
   referenced_security_group_id = aws_security_group.role["secret-endpoint"].id
   ip_protocol                  = "tcp"
@@ -109,7 +127,7 @@ resource "aws_vpc_endpoint" "s3" {
   }] })
 }
 resource "aws_vpc_security_group_egress_rule" "s3" {
-  security_group_id = aws_security_group.role["mysql"].id
+  security_group_id = aws_security_group.role[var.engine].id
   prefix_list_id    = aws_vpc_endpoint.s3.prefix_list_id
   ip_protocol       = "tcp"
   from_port         = 443
@@ -160,8 +178,8 @@ resource "aws_instance" "fixture" {
   private_ip                  = local.ip
   associate_public_ip_address = false
   iam_instance_profile        = aws_iam_instance_profile.fixture.name
-  vpc_security_group_ids      = [aws_security_group.role["mysql"].id]
-  volume_tags                 = merge(data.aws_default_tags.pilot.tags, { Name = "${local.name}-mysql" })
+  vpc_security_group_ids      = [aws_security_group.role[var.engine].id]
+  volume_tags                 = merge(data.aws_default_tags.pilot.tags, { Name = "${local.name}-${var.engine}" })
   metadata_options {
     http_tokens                 = "required"
     http_put_response_hop_limit = 1
@@ -176,9 +194,9 @@ resource "aws_instance" "fixture" {
   user_data_replace_on_change = true
   user_data = templatefile("${path.module}/seed.sh.tftpl", {
     bucket        = var.bucket, key = var.object_key, version_b64 = base64encode(var.version_id),
-    bundle_sha256 = var.bundle_sha256, secret = aws_secretsmanager_secret.reader.arn, ip = local.ip
+    bundle_sha256 = var.bundle_sha256, secret = aws_secretsmanager_secret.reader.arn, ip = local.ip, engine = var.engine, port = local.port
   })
-  tags = { Name = "${local.name}-mysql" }
+  tags = { Name = "${local.name}-${var.engine}" }
   depends_on = [aws_iam_role_policy.fixture, aws_vpc_security_group_egress_rule.s3, aws_vpc_endpoint.secret,
   aws_vpc_security_group_ingress_rule.secret, aws_vpc_security_group_egress_rule.secret]
 }
@@ -202,6 +220,13 @@ resource "aws_iam_role_policy" "executor" {
     { Effect = "Deny", Action = local.eni_actions, Resource = "*", Condition = { ArnEquals = { "lambda:SourceFunctionArn" = local.executor_arn } } }
   ] })
 }
+locals {
+  executor_environment = merge({
+    PILOT_ACCOUNT = var.account, READER_ROLE_ID = var.reader_role,
+    PILOT_ENGINE  = var.engine, DATABASE_HOST = local.ip, READER_SECRET_ARN = aws_secretsmanager_secret.reader.arn
+  }, var.engine == "mysql" ? { MYSQL_HOST = local.ip } : {})
+}
+
 resource "aws_lambda_function" "executor" {
   function_name    = "${local.name}-executor"
   role             = aws_iam_role.executor.arn
@@ -216,8 +241,10 @@ resource "aws_lambda_function" "executor" {
     subnet_ids         = [aws_subnet.private.id]
     security_group_ids = [aws_security_group.role["executor"].id]
   }
-  environment {
-    variables = { PILOT_ACCOUNT = var.account, READER_ROLE_ID = var.reader_role, MYSQL_HOST = local.ip, READER_SECRET_ARN = aws_secretsmanager_secret.reader.arn }
-  }
+  environment { variables = local.executor_environment }
   depends_on = [aws_iam_role_policy.executor]
+}
+
+output "pilot_engine" {
+  value = local.executor_environment.PILOT_ENGINE
 }
