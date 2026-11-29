@@ -8,7 +8,10 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/x/mongo/driver/topology"
 )
+
+var errSQLConnect = errors.New("acquiring a SQL connection")
 
 // Driver messages can include SQL, field values, hostnames and credentials.
 // Only application refusals and these fixed messages may cross the MCP boundary.
@@ -23,9 +26,6 @@ func publicError(ctx context.Context, err error) (code, message string) {
 	const permission = "The configured database reader lacks permission for this operation."
 	if errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled) {
 		return "canceled", canceled
-	}
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) || mongo.IsTimeout(err) {
-		return "timeout", timeout
 	}
 	const busy = "The database reader is at capacity. Retry later."
 	if errors.Is(err, errBusy) {
@@ -60,14 +60,15 @@ func publicError(ctx context.Context, err error) (code, message string) {
 			return "denied", permission
 		case 1052, 1054, 1055, 1064, 1111, 1140, 1264, 1292, 1366, 1690:
 			return "invalid_query", invalid
-		case 3024:
+		case 1205, 1317, 3024: // Lock wait, interrupted statement, execution deadline.
 			return "timeout", timeout
-		case 1317:
-			return "canceled", canceled
 		}
 	}
 	var mg mongo.ServerError
 	if errors.As(err, &mg) {
+		if mg.HasErrorCode(50) {
+			return "timeout", timeout
+		}
 		if mg.HasErrorCode(13) {
 			return "denied", permission
 		}
@@ -75,5 +76,15 @@ func publicError(ctx context.Context, err error) (code, message string) {
 			return "invalid_query", invalid
 		}
 	}
-	return "unavailable", "The database operation could not complete."
+	const unavailable = "The database operation could not complete."
+	// These phases precede a usable connection. Selection and checkout can
+	// wrap DeadlineExceeded even though no server has received the query.
+	if errors.Is(err, errSQLConnect) || errors.As(err, &topology.ServerSelectionError{}) ||
+		errors.As(err, &topology.WaitQueueTimeoutError{}) {
+		return "unavailable", unavailable
+	}
+	if mongo.IsTimeout(err) { // Also recognizes wrapped context and network deadlines.
+		return "timeout", timeout
+	}
+	return "unavailable", unavailable
 }

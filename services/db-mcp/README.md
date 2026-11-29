@@ -124,14 +124,24 @@ request ID and, on failure, the public outcome code. Transport and JSON-RPC
 errors follow their own protocol paths.
 [MCP tool error handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
 
-A malformed tool argument or catalog refusal returns `refused`. A native
-permission denial on the configured reader returns `denied`. Recognized database
-type and grouping errors return `invalid_query`. Deadline errors return
-`timeout`, including PostgreSQL's server-side query cancellation signal.
-A client cancellation is recorded as
-`canceled`. A local admission refusal or a recognized native connection quota
-returns `busy`. Other database errors return `unavailable`. Driver messages can
-contain query values, so the server supplies its own messages.
+| Public code | Observation |
+| --- | --- |
+| `refused` | The application rejected the arguments or the catalog request. |
+| `denied` | The configured reader received a recognized native permission denial. |
+| `invalid_query` | The database reported a recognized type, syntax or grouping error. |
+| `busy` | The process refused admission or the database reported a recognized connection quota. The audit's `db_admitted` distinguishes the two for database reads. |
+| `canceled` | The caller context was canceled or the driver returned that cancellation. A client that already canceled can receive an SDK cancellation while the server records the outcome. |
+| `timeout` | The server reported an execution timeout or interruption, or an operation deadline expired without a more specific cause. |
+| `unavailable` | SQL connection acquisition failed, MongoDB could not select a server or check out a connection, or the read failed for another unclassified reason. |
+
+An interrupted PostgreSQL statement (`57014`) or MySQL statement (`1317`)
+can have more than one cause. Without a caller cancellation signal, the
+public result says the operation timed out or was interrupted. A bare driver
+deadline also leaves the execution phase unknown. MongoDB's server-selection
+deadline occurs before dispatch. Its `MaxTimeMSExpired` reply (code 50) comes
+from a server that received the command. Driver messages can contain query
+values, so the application supplies its own messages. An iteration or decode
+error discards any rows already collected for that read.
 
 The server applies a 50-row limit and a 32 KiB compact UTF-8 limit to its
 logical tool response, including metadata. It removes whole rows to fit and
@@ -291,6 +301,25 @@ and the same query returned 32. Closing stdin with stderr still full exited
 in 1.9 ms. The race tests also decoded the entire audit stream after partial
 writes and confirmed that a known outage prevented another executor call or
 password lookup. These timings describe this local run.
+
+### Driver failure outcomes
+
+On November 28, 2026, `make db-mcp-test` ran the driver-double regressions
+with Go 1.27.4 on macOS arm64. `TestOutcomesOverStdio` matched 25 MCP
+replies to their metadata-only audit receipts. Five ordinary reads delivered
+one row to the driver before it reported a PostgreSQL data or index error
+(`XX001` or `XX002`), a MySQL index error (1712), or a MongoDB cursor or
+decode error. Each client received `unavailable` with zero partial rows.
+All ten follow-on reads on the same target and a peer returned the expected
+fixture value. A MongoDB client with a failing in-memory dialer exercised
+server selection separately from a simulated server execution timeout.
+
+`TestSignedExecutorOutcomes` sent nine requests through the signed bridge,
+router and executor using an in-memory HTTP transport and a MySQL driver
+double. Each reply matched both audit records, including the mid-read index
+error, its successful follow-on read, and all seven public failure codes.
+These fixtures exercise how the application handles reported errors. Actual
+database health and deployment behavior require their own observations.
 
 ### Local multi-user baseline
 

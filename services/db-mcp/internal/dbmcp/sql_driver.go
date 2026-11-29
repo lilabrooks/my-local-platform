@@ -90,7 +90,7 @@ func (p *readPools) readSQL(ctx context.Context, t *Target, record *auditRecord,
 	defer release()
 	conn, err := h.data.Conn(ctx)
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(errSQLConnect, err)
 	}
 	defer func() { _ = conn.Close() }()
 	if t.Engine == "mysql" {
