@@ -19,8 +19,9 @@ mock_provider "aws" {
   }
 }
 variables {
-  operator_arn = "arn:aws:iam::${join("", ["0000", "0000", "0001"])}:role/operator"
-  router_zip   = "main.tf"
+  operator_arn        = "arn:aws:iam::${join("", ["0000", "0000", "0001"])}:role/operator"
+  router_zip          = "main.tf"
+  pilot_seed_revision = filesha256("main.tf")
 }
 run "identity_only" {
   command = plan
@@ -64,6 +65,7 @@ run "hourly_wiring" {
   command = plan
   variables {
     pilot_engine   = "postgres"
+    pilot_dataset  = "expanded"
     hourly         = { ami_id = "ami-0123456789abcdef0", availability_zone_id = "use1-az2", executor_zip = "main.tf" }
     fixture_bundle = { path = "main.tf", sha256 = filesha256("main.tf") }
   }
@@ -71,6 +73,8 @@ run "hourly_wiring" {
     condition = (length(module.hourly) == 1 &&
       aws_lambda_function.router.environment[0].variables.PILOT_ENGINE == "postgres" &&
       output.pilot_engines == { router = "postgres", executor = "postgres" } &&
+      output.pilot_profiles.router == ["expanded", var.pilot_seed_revision] &&
+      output.pilot_profiles.executor == output.pilot_profiles.router &&
       jsondecode(aws_iam_role_policy.router.policy).Statement[1].Resource == local.executor_arn &&
     aws_lambda_function.router.environment[0].variables.EXECUTOR_ARN == local.executor_arn)
     error_message = "The router must invoke only the selected private executor."
@@ -130,6 +134,7 @@ run "private_dependency_contract" {
     object_key           = "fixture/test.tar"
     version_id           = "immutable-test-version"
     bundle_sha256        = filesha256("main.tf")
+    seed_revision        = filesha256("main.tf")
   }
   assert {
     condition = (
@@ -174,6 +179,12 @@ run "private_dependency_contract" {
   }
 }
 
+run "refuse_unknown_dataset" {
+  command = plan
+  variables { pilot_dataset = "other" }
+  expect_failures = [var.pilot_dataset]
+}
+
 run "refuse_unknown_engine" {
   command = plan
   variables { pilot_engine = "other" }
@@ -194,6 +205,7 @@ run "postgres_hourly_wiring" {
     object_key           = "fixture/test.tar"
     version_id           = "immutable-test-version"
     bundle_sha256        = filesha256("main.tf")
+    seed_revision        = filesha256("main.tf")
   }
   assert {
     condition = (
@@ -219,6 +231,9 @@ run "mongodb_hourly_wiring" {
     account              = join("", ["0000", "0000", "0001"])
     reader_role          = "AROAFIXTURE"
     engine               = "mongodb"
+    dataset              = "expanded"
+    startup_minutes      = 12
+    volume_gib           = 35
     ami_id               = "ami-0123456789abcdef0"
     availability_zone_id = "use1-az4"
     executor_zip         = "main.tf"
@@ -226,6 +241,7 @@ run "mongodb_hourly_wiring" {
     object_key           = "fixture/test.tar"
     version_id           = "immutable-test-version"
     bundle_sha256        = filesha256("main.tf")
+    seed_revision        = filesha256("main.tf")
   }
   assert {
     condition = (
@@ -238,6 +254,10 @@ run "mongodb_hourly_wiring" {
       aws_lambda_function.executor.environment[0].variables.DATABASE_HOST == aws_instance.fixture.private_ip &&
       !aws_instance.fixture.associate_public_ip_address &&
       strcontains(aws_instance.fixture.user_data, "mongodb-container.sh") &&
+      strcontains(aws_instance.fixture.user_data, "TimeoutStartSec=12min") &&
+      strcontains(aws_instance.fixture.user_data, "bash ./prepare-dataset.sh 'mongodb' 'mlp-db-mcp-mongodb' 'expanded'") &&
+      aws_instance.fixture.root_block_device[0].volume_size == 35 &&
+      aws_lambda_function.executor.environment[0].variables.READER_SECRET_ID == aws_secretsmanager_secret.reader.name &&
       strcontains(aws_instance.fixture.user_data, "10.73.0.10:27017:27017")
     )
     error_message = "The private mongodb fixture, network port and executor must select the same engine."

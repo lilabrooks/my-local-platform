@@ -16,18 +16,27 @@ openssl rand -hex 32 | tr -d '\n' >"$secret_dir/reader"
 # both Docker Desktop and EC2. The entrypoint reads the passwords as root.
 chmod 0400 "$secret_dir/root" "$secret_dir/reader" server-key.pem
 chmod 0444 server-cert.pem mysql-ca.pem 10-meter.sql
+# A sourced init hook creates the view reader without exporting its password to mysqld.
+cat >"$secret_dir/init-reader.sh" <<'INIT'
+printf "CREATE USER 'meter_reader'@'%%' IDENTIFIED BY '%s';\n" "$(cat /run/mcp-mysql/reader-init)" | docker_process_sql
+rm /run/mcp-mysql/reader-init
+INIT
+chmod 0444 "$secret_dir/init-reader.sh"
 docker create --platform linux/amd64 --pull=never --name "$name" -p "$binding" \
-  -e MYSQL_DATABASE=meter_demo -e MYSQL_USER=meter_reader \
-  -e MYSQL_PASSWORD_FILE=/run/mcp-reader -e MYSQL_ROOT_PASSWORD_FILE=/run/mcp-owner \
+  -e MYSQL_DATABASE=meter_demo -e MYSQL_ROOT_PASSWORD_FILE=/run/mcp-owner \
   -v "$files/10-meter.sql:/docker-entrypoint-initdb.d/10-meter.sql:ro" \
   -v "$files/mysql-ca.pem:/run/mysql-ca.pem:ro" -v "$files/server-cert.pem:/run/mysql-cert.pem:ro" \
   "$image" sh -ec '
     chown 0:0 /run/mcp-owner /run/mcp-reader /run/mcp-key.pem
     install -d -o mysql -g mysql -m 0700 /run/mcp-mysql
+    if [ ! -d /var/lib/mysql/mysql ]; then
+      install -o mysql -g mysql -m 0400 /run/mcp-reader /run/mcp-mysql/reader-init
+    fi
     install -o mysql -g mysql -m 0400 /run/mcp-key.pem /run/mcp-mysql/server.key
     exec docker-entrypoint.sh mysqld --require-secure-transport=ON \
       --ssl-ca=/run/mysql-ca.pem --ssl-cert=/run/mysql-cert.pem --ssl-key=/run/mcp-mysql/server.key
   ' >/dev/null
+docker cp "$secret_dir/init-reader.sh" "$name:/docker-entrypoint-initdb.d/00-pilot-reader.sh"
 docker cp "$secret_dir/root" "$name:/run/mcp-owner"
 docker cp "$secret_dir/reader" "$name:/run/mcp-reader"
 docker cp server-key.pem "$name:/run/mcp-key.pem"
@@ -53,6 +62,18 @@ docker exec -u 65534:65534 "$name" sh -ec '
     test ! -r "$f"
   done
 '
+pid_file=$(query 'SELECT @@pid_file')
+docker exec -u mysql "$name" sh -ec '
+  test ! -e /run/mcp-mysql/reader-init || { echo "MySQL seed file persisted" >&2; exit 1; }
+  read -r pid < "$1"
+  test -r "/proc/$pid/environ"
+  tr "\000" "\n" <"/proc/$pid/environ" | grep -Fx "MYSQL_DATABASE=meter_demo" >/dev/null ||
+    { echo "MySQL process environment control missing" >&2; exit 1; }
+  if tr "\000" "\n" <"/proc/$pid/environ" | grep -Eq "^MYSQL_PASSWORD=.+"; then
+    echo "MySQL reader credential persisted in the server environment" >&2; exit 1
+  fi
+' sh "$pid_file"
+echo "MySQL seed file removed and no reader password value persisted in mysqld."
 echo "MySQL UID 65534 could not read either password or either copy of the TLS private key."
 for stmt in 'SELECT service_note FROM meter_events LIMIT 1' 'UPDATE readings SET watts=0 WHERE 1=0'; do
   if denial=$(query "$stmt" 2>&1) || [[ $denial != *'ERROR 1142 '* && $denial != *'ERROR 1143 '* ]]; then

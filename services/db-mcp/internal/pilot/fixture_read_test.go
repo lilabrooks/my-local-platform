@@ -30,6 +30,59 @@ func hasFixtureCount(engine Engine, body map[string]any, want int) bool {
 	return string(rows) == fmt.Sprintf("[[%d]]", want)
 }
 
+type fixtureSample struct {
+	label  string
+	where  string
+	filter map[string]any
+	want   int
+}
+
+// The ready count is checked separately for both profiles, including the denied observer call.
+func datasetSamples(profile string) ([]fixtureSample, error) {
+	switch profile {
+	case "canonical":
+		return []fixtureSample{{"total", "", nil, 64}}, nil
+	case "expanded":
+		station := fixtureSample{"scale-07", " WHERE station='scale-07'", map[string]any{"station": "scale-07"}, 8192}
+		point := fixtureSample{"sequence 81", " WHERE sequence_no=81", map[string]any{"sequence_no": 81}, 1}
+		first := []fixtureSample{
+			{"total", "", nil, 131136},
+			{"appended", " WHERE state='scale'", map[string]any{"state": "scale"}, 131072},
+			station, point,
+		}
+		station.label += " repeat"
+		point.label += " repeat"
+		return append(first, station, point), nil
+	default:
+		return nil, fmt.Errorf("select the canonical or expanded dataset explicitly")
+	}
+}
+
+func TestDatasetProfile(t *testing.T) {
+	for _, invalid := range []string{"", "scale", "other"} {
+		if _, err := datasetSamples(invalid); err == nil {
+			t.Fatalf("accepted %q", invalid)
+		}
+	}
+	for profile, total := range map[string]int{"canonical": 64, "expanded": 131136} {
+		samples, err := datasetSamples(profile)
+		if err != nil || len(samples) == 0 || samples[0].want != total {
+			t.Fatalf("incorrect total for %s", profile)
+		}
+		for _, engine := range []Engine{MySQL, Postgres, MongoDB} {
+			for _, candidateCount := range []int{64, 131136} {
+				body := map[string]any{"rows": [][]int{{candidateCount}}}
+				if engine == MongoDB {
+					body = map[string]any{"count": float64(candidateCount)}
+				}
+				if hasFixtureCount(engine, body, samples[0].want) != (candidateCount == total) {
+					t.Fatalf("%s/%s accepted the wrong population", engine, profile)
+				}
+			}
+		}
+	}
+}
+
 func TestPilotEngineSelection(t *testing.T) {
 	for _, tc := range []struct {
 		input  string

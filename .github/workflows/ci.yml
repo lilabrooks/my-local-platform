@@ -162,12 +162,18 @@ jobs:
           cache-dependency-path: services/db-mcp/go.sum
       - run: make db-mcp-test
       - run: make db-mcp-demo
-      - name: Rehearse signed reads on each canonical and larger local fixture
-        env:
-          PILOT_LOCAL_SCALE: "1"
+      - name: Rehearse each canonical and expanded pilot package
         run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
           for engine in mysql postgres mongodb; do
-            PILOT_ENGINE="$engine" make db-mcp-pilot-test
+            export PILOT_ENGINE="$engine"
+            PILOT_DATASET=canonical PILOT_LOCAL_SCALE=1 make db-mcp-pilot-test
+            candidate="$scratch/$engine"
+            export PILOT_DATASET=expanded
+            bash services/db-mcp/pilot/package.sh hourly "$candidate"
+            bash services/db-mcp/pilot/rehearse.sh "$candidate"
+            PILOT_SEED_FAILURES=1 bash services/db-mcp/pilot/rehearse.sh "$candidate"
           done
       - if: always()
         run: make db-mcp-down

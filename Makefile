@@ -253,7 +253,7 @@ db-mcp-up: ## Start isolated synthetic PostgreSQL, MySQL and MongoDB fixtures
 
 db-mcp-test: ## Test the database MCP catalog, query boundaries and response limits
 	go -C services/db-mcp test -race -count=1 ./...
-	go -C services/db-mcp test -race -count=1 -tags=awspilot -run '^TestCloudWatchPilotAudit$$' ./internal/pilot
+	go -C services/db-mcp test -race -count=1 -tags=awspilot -run '^Test(CloudWatchPilotAudit|DeployedPilotProfile)$$' ./internal/pilot
 
 db-mcp-demo: db-mcp-build db-mcp-up ## Read synthetic meters over MCP and verify the native grants
 	go -C services/db-mcp test -tags=integration -count=1 -v -run '^TestDemo' ./internal/dbmcp

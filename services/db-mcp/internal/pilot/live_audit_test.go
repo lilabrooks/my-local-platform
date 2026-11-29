@@ -37,8 +37,9 @@ func matchAuditMessages(data []byte, expected map[string]auditEvent) (int, error
 	return len(seen), nil
 }
 
-func waitForPilotAudit(ctx context.Context, calls []auditEvent, hourly bool,
+func waitForPilotAudit(ctx context.Context, calls []auditEvent, expectedReads int,
 	read func(context.Context, string, string) ([]byte, error), interval time.Duration) error {
+	hourly := expectedReads > 0
 	router := make(map[string]auditEvent)
 	executor := make(map[string]auditEvent)
 	var terms []string
@@ -52,7 +53,11 @@ func waitForPilotAudit(ctx context.Context, calls []auditEvent, hourly bool,
 			executor[call.RequestID] = call
 		}
 	}
-	if len(calls) != 6 || len(router) != len(calls) || hourly && len(executor) != 1 || !hourly && len(executor) != 0 {
+	expectedCalls := 6 // identity sends one unavailable data read and one denied data read
+	if hourly {
+		expectedCalls = 5 + expectedReads
+	}
+	if expectedReads < 0 || len(calls) != expectedCalls || len(router) != len(calls) || len(executor) != expectedReads {
 		return errors.New("incomplete pilot audit expectations")
 	}
 	pattern := "{ " + strings.Join(terms, " || ") + " }"
@@ -68,7 +73,7 @@ func waitForPilotAudit(ctx context.Context, calls []auditEvent, hourly bool,
 			if group == "executor" {
 				want = executor
 			}
-			// The same filter includes all six IDs on both groups. An observer
+			// The same filter includes all request IDs on both groups. An observer
 			// record on the executor is an error even if the reader arrived.
 			data, err := read(ctx, "/aws/lambda/mlp-db-mcp-"+group, pattern)
 			if err != nil {
@@ -123,6 +128,30 @@ func TestCloudWatchPilotAudit(t *testing.T) {
 		}
 		return result
 	}
+	for _, successfulReads := range []int{2, 7} {
+		t.Run(fmt.Sprintf("%d hourly reads", successfulReads), func(t *testing.T) {
+			want := append([]auditEvent(nil), calls...)
+			executed := []auditEvent{calls[2]}
+			for i := 1; i < successfulReads; i++ {
+				next := calls[2]
+				next.RequestID = fmt.Sprintf("%032x", len(want)+1)
+				want = append(want, next)
+				executed = append(executed, next)
+			}
+			read := func(_ context.Context, group, _ string) ([]byte, error) {
+				if strings.HasSuffix(group, "executor") {
+					return encode(executed), nil
+				}
+				return encode(want), nil
+			}
+			if err := waitForPilotAudit(t.Context(), want, successfulReads, read, time.Millisecond); err != nil {
+				t.Fatal(err)
+			}
+			if err := waitForPilotAudit(t.Context(), want[:len(want)-1], successfulReads, read, time.Millisecond); err == nil {
+				t.Fatal("accepted a missing dataset receipt")
+			}
+		})
+	}
 	for _, tc := range []struct {
 		name   string
 		hourly bool
@@ -138,6 +167,10 @@ func TestCloudWatchPilotAudit(t *testing.T) {
 			want[2].Operation, want[5].Operation = tc.read, tc.read
 			if !tc.hourly {
 				want[2].Outcome = "unavailable"
+			}
+			expectedReads := 0
+			if tc.hourly {
+				expectedReads = 1
 			}
 			var routers, executors int
 			read := func(_ context.Context, group, pattern string) ([]byte, error) {
@@ -166,7 +199,7 @@ func TestCloudWatchPilotAudit(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 			defer cancel()
-			if err := waitForPilotAudit(ctx, want, tc.hourly, read, time.Millisecond); err != nil {
+			if err := waitForPilotAudit(ctx, want, expectedReads, read, time.Millisecond); err != nil {
 				t.Fatal(err)
 			}
 			if routers < 2 || tc.hourly && executors < 3 {
@@ -184,7 +217,7 @@ func TestCloudWatchPilotAudit(t *testing.T) {
 			}
 			return encode(calls), nil
 		}
-		if err := waitForPilotAudit(ctx, calls, true, read, time.Second); !errors.Is(err, context.Canceled) {
+		if err := waitForPilotAudit(ctx, calls, 1, read, time.Second); !errors.Is(err, context.Canceled) {
 			t.Fatalf("missing delivery returned %v", err)
 		}
 	})
@@ -212,7 +245,7 @@ func TestCloudWatchPilotAudit(t *testing.T) {
 			}
 			return encode(calls), nil
 		}
-		if err := waitForPilotAudit(t.Context(), calls, true, read, time.Millisecond); err == nil {
+		if err := waitForPilotAudit(t.Context(), calls, 1, read, time.Millisecond); err == nil {
 			t.Fatal("accepted observer executor record")
 		}
 	})

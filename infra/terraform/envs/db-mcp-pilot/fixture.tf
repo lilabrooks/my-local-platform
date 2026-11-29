@@ -54,6 +54,10 @@ module "hourly" {
   source               = "./hourly"
   account              = local.account
   engine               = var.pilot_engine
+  dataset              = var.pilot_dataset
+  seed_revision        = var.pilot_seed_revision
+  startup_minutes      = var.hourly.startup_minutes
+  volume_gib           = var.hourly.volume_gib
   reader_role          = aws_iam_role.caller["reader"].unique_id
   ami_id               = var.hourly.ami_id
   availability_zone_id = var.hourly.availability_zone_id

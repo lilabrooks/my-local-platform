@@ -215,47 +215,14 @@ func checkPeerCertificate(t *testing.T, engine Engine, host string, port int, ca
 // Both client transports use the same production router and view-only executor.
 func checkDataset(t *testing.T, engine Engine, reader *mcp.ClientSession, caller, tool string) map[string]auditIdentity {
 	t.Helper()
-	type sample struct {
-		label  string
-		where  string
-		filter map[string]any
-		want   int
-	}
-	var samples []sample
-	switch os.Getenv("PILOT_TEST_DATASET") {
-	case "", "canonical":
-		samples = []sample{{"total", "", nil, 64}}
-	case "scale":
-		samples = []sample{
-			{"total", "", nil, 131136},
-			{"appended", " WHERE state='scale'", map[string]any{"state": "scale"}, 131072},
-			{"scale-07", " WHERE station='scale-07'", map[string]any{"station": "scale-07"}, 8192},
-			{"sequence 81", " WHERE sequence_no=81", map[string]any{"sequence_no": 81}, 1},
-		}
-	default:
-		t.Fatal("expected the canonical or scale rehearsal dataset")
+	samples, err := datasetSamples(os.Getenv("PILOT_TEST_DATASET"))
+	if err != nil {
+		t.Fatal(err)
 	}
 	receipts := make(map[string]auditIdentity, len(samples))
-	for _, s := range samples {
-		args := map[string]any{"target": engine.Target(), "database": "meter_demo"}
-		if engine == MongoDB {
-			args["collection"] = "readings"
-			if s.filter != nil {
-				args["filter"] = s.filter
-			}
-		} else {
-			args["sql"] = "SELECT COUNT(*) FROM readings" + s.where
-		}
-		payload, err := json.Marshal(args)
-		if err != nil {
-			t.Fatal(err)
-		}
-		result := toolCall(t, reader, tool, string(payload), "ok")
-		if !hasFixtureCount(engine, result, s.want) {
-			t.Fatalf("%s: expected count %d", s.label, s.want)
-		}
-		receipts[result["request_id"].(string)] = auditIdentity{caller, tool, "ok"}
-		t.Logf("signed %s count = %d", s.label, s.want)
+	for _, sample := range samples {
+		id := sample.read(t, engine, reader, tool)
+		receipts[id] = auditIdentity{caller, tool, "ok"}
 	}
 	return receipts
 }
