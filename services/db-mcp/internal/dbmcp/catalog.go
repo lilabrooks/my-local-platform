@@ -46,6 +46,7 @@ type Target struct {
 	ReadPreference string `toml:"read_preference"`
 	AuthDatabase   string `toml:"auth_database"`
 	Objects        map[string][]string
+	caPEM          []byte // Immutable trust snapshot for one driver generation.
 	passwordValue  string
 }
 
@@ -186,9 +187,13 @@ func (t *Target) tlsConfig() (*tls.Config, error) {
 	}
 	config := &tls.Config{MinVersion: tls.VersionTLS12}
 	if t.CAFile != "" {
-		data, err := os.ReadFile(t.CAFile)
-		if err != nil {
-			return nil, err
+		data := t.caPEM
+		if data == nil {
+			var err error
+			data, err = os.ReadFile(t.CAFile)
+			if err != nil {
+				return nil, err
+			}
 		}
 		config.RootCAs = x509.NewCertPool()
 		if !config.RootCAs.AppendCertsFromPEM(data) {

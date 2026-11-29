@@ -27,12 +27,18 @@ func publicError(ctx context.Context, err error) (code, message string) {
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) || mongo.IsTimeout(err) {
 		return "timeout", timeout
 	}
+	const busy = "The database reader is at capacity. Retry later."
+	if errors.Is(err, errBusy) {
+		return "busy", busy
+	}
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
 		if strings.HasPrefix(pg.Code, "22") { // Data exception.
 			return "invalid_query", invalid
 		}
 		switch pg.Code {
+		case "53300":
+			return "busy", busy
 		case "42501":
 			return "denied", permission
 		case "42601", "42702", "42703", "42803", "42804", "42883", "42P10", "42P18":
@@ -44,6 +50,12 @@ func publicError(ctx context.Context, err error) (code, message string) {
 	var my *mysql.MySQLError
 	if errors.As(err, &my) {
 		switch my.Number {
+		case 1040, 1203:
+			return "busy", busy
+		case 1226:
+			if strings.Contains(my.Message, "'max_user_connections'") || strings.Contains(my.Message, "'max_connections_per_hour'") {
+				return "busy", busy
+			}
 		case 1044, 1142, 1143:
 			return "denied", permission
 		case 1052, 1054, 1055, 1064, 1111, 1140, 1264, 1292, 1366, 1690:

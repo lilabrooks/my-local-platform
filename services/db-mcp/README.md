@@ -129,7 +129,8 @@ permission denial on the configured reader returns `denied`. Recognized database
 type and grouping errors return `invalid_query`. Deadline errors return
 `timeout`, including PostgreSQL's server-side query cancellation signal.
 A client cancellation is recorded as
-`canceled`. Other database errors return `unavailable`. Driver messages can
+`canceled`. A local admission refusal or a recognized native connection quota
+returns `busy`. Other database errors return `unavailable`. Driver messages can
 contain query values, so the server supplies its own messages.
 
 The server applies a 50-row limit and a 32 KiB compact UTF-8 limit to its
@@ -150,6 +151,39 @@ MongoDB accepts `auth_database` and an optional `replica_set`. Configuring
 a replica set defaults to secondary reads. Set `read_preference` to
 `primary` or `secondaryPreferred` only when that placement is intended.
 The demonstration exercises a standalone MongoDB server.
+
+### Connection reuse and cancellation
+
+Each stdio server and each warm signed executor admits up to eight database
+calls, with up to four data connections per target (per MongoDB server).
+Set `DB_MCP_MAX_IN_FLIGHT` and `DB_MCP_POOL_SIZE` at process startup. Both
+accept 1–32. The pool size must fit the process limit and defaults to the
+smaller of four and that limit. Overflow returns `busy` immediately. On a
+database request the audit field `db_admitted` says whether it acquired a
+reader slot. An admitted request can still encounter a native connection quota.
+Every stdio process or Lambda execution environment has its own budget.
+
+An idle data socket can retire after one minute. Each target's pool expires
+after five minutes. The next read checks the current reader credential and
+configured CA even while a connection is warm. Changed or unreadable material
+retires the old pool. Admitted reads finish, and new reads can temporarily
+receive `busy` while it drains. Normal shutdown drains reads and closes
+connections. A MongoDB client also needs monitoring sockets for each member.
+The signed pilot still checks its grants and retrieves the reader secret for
+each request that reaches the executor.
+
+PostgreSQL sets `application_name` to `meter-mcp/<request ID>` inside the
+read-only transaction. MySQL puts that ID in a statement comment. A DBA can
+match either to the application receipt while the query runs. For MySQL,
+one additional control connection per target can interrupt a canceled read.
+It uses the same reader credential, checks the server UUID and the exact
+statement tag, and sends the interrupt while the data connection is pinned.
+The server discards that data connection before reuse. If control is
+unavailable, the read keeps its slot until the driver returns. The fixture's
+execution and lock-wait limits are 15 seconds. A client may receive its SDK
+cancellation before the server finishes. Qualify server identity, cancellation
+permissions and deadlines on each actual managed endpoint or proxy.
+[MySQL statement cancellation](https://dev.mysql.com/doc/refman/8.4/en/kill.html)
 
 ### When the audit destination stops reading
 
@@ -208,7 +242,9 @@ Both SQL engines rejected a zero-row update through the MCP transaction even
 with a fixture owner login. Each stopped a slow query on its 15-second server
 timer. Canceling a separate query returned promptly on both clients. The
 fixture observer saw the PostgreSQL statement disappear in about 0.1 seconds.
-The MySQL statement continued until about 15 seconds after cancellation.
+Before connection pooling, the MySQL statement continued until about 15 seconds
+after cancellation. The pooled implementation has a same-reader control path
+and a separate regression for an unavailable control connection.
 The PostgreSQL driver refused to fall back to plaintext when the fixture declined TLS.
 The MongoDB driver sent a server-side deadline for both aggregate and explain.
 An authenticated query over verified TLS to each actual deployment remains

@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BurntSushi/toml"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -28,13 +29,14 @@ type baselineClient struct {
 }
 
 type baselineReply struct {
-	started  time.Time
-	client   int
-	quiet    bool
-	id, code string
-	bytes    int
-	latency  time.Duration
-	err      error
+	started        time.Time
+	client         int
+	quiet          bool
+	retry, isError bool
+	id, code       string
+	bytes          int
+	latency        time.Duration
+	err            error
 }
 
 func fixtureCount(ctx context.Context, client *baselineClient, target *Target) baselineReply {
@@ -76,6 +78,7 @@ func fixtureCount(ctx context.Context, client *baselineClient, target *Target) b
 		r.err = errors.New("missing outcome or request ID")
 		return r
 	}
+	r.isError = response.IsError
 	r.id, r.code, r.bytes = p.ID, p.Code, len(body.Text)
 	if *p.OK {
 		good := len(p.Rows) == 1 && len(p.Rows[0]) == 1 && p.Rows[0][0] == 32
@@ -130,23 +133,27 @@ func arrivals(name string) []baselineArrival {
 }
 
 type cohortResult struct {
-	QuietOverlap int            `json:"quiet_calls_overlapping_another_client_attempt"`
-	Name         string         `json:"cohort"`
-	Logical      int            `json:"logical"`
-	Offered      int            `json:"offered"`
-	Replies      int            `json:"completed_replies"`
-	Reads        int            `json:"confirmed_db_reads"`
-	Refused      int            `json:"public_refused_or_busy"`
-	Outcomes     map[string]int `json:"outcomes"`
-	P50          *float64       `json:"success_p50_ms"`
-	P95          *float64       `json:"success_p95_ms"`
-	ErrorMaxMS   *float64       `json:"error_max_ms"`
-	Quiet        map[string]int `json:"quiet_outcomes"`
-	QuietP95     *float64       `json:"quiet_success_p95_ms"`
-	RecoveryMS   float64        `json:"recovery_ms"`
-	RecoveryCode string         `json:"recovery_outcome"`
-	Connections  nativeSamples  `json:"connections"`
-	AuditBytes   int64          `json:"audit_bytes"`
+	ids           []string
+	FirstAttempts int            `json:"first_attempts"`
+	Retries       int            `json:"retries"`
+	Admitted      *int           `json:"admitted_to_driver"`
+	QuietOverlap  int            `json:"quiet_calls_overlapping_another_client_attempt"`
+	Name          string         `json:"cohort"`
+	Logical       int            `json:"logical"`
+	Offered       int            `json:"offered"`
+	Replies       int            `json:"completed_replies"`
+	Reads         int            `json:"confirmed_db_reads"`
+	Refused       int            `json:"public_refused_or_busy"`
+	Outcomes      map[string]int `json:"outcomes"`
+	P50           *float64       `json:"success_p50_ms"`
+	P95           *float64       `json:"success_p95_ms"`
+	ErrorMaxMS    *float64       `json:"error_max_ms"`
+	Quiet         map[string]int `json:"quiet_outcomes"`
+	QuietP95      *float64       `json:"quiet_success_p95_ms"`
+	RecoveryMS    float64        `json:"recovery_ms"`
+	RecoveryCode  string         `json:"recovery_outcome"`
+	Connections   nativeSamples  `json:"connections"`
+	AuditBytes    int64          `json:"audit_bytes"`
 }
 
 func milliseconds(d time.Duration) float64 { return math.Round(float64(d)/1000) / 1000 }
@@ -189,7 +196,7 @@ func auditSize(t *testing.T, clients []*baselineClient) int64 {
 	return bytes
 }
 
-func runCohort(t *testing.T, ctx context.Context, clients []*baselineClient, target *Target, observer *baselineObserver, name string) cohortResult {
+func runCohort(t *testing.T, ctx context.Context, clients []*baselineClient, target *Target, observer *baselineObserver, name string, pooled bool) cohortResult {
 	t.Helper()
 	release := func() {}
 	if name == "native_quota" {
@@ -212,7 +219,7 @@ func runCohort(t *testing.T, ctx context.Context, clients []*baselineClient, tar
 				call, stop := context.WithTimeout(ctx, 5*time.Second)
 				r := fixtureCount(call, clients[job.client], target)
 				stop()
-				r.client, r.quiet = job.client, job.quiet
+				r.client, r.quiet, r.retry = job.client, job.quiet, attempt > 0
 				responses <- r
 				if attempt > 0 || job.quiet || (name != "retry" && name != "native_quota") || (r.code != "busy" && r.code != "unavailable" && r.code != "timeout") {
 					return
@@ -244,6 +251,15 @@ func runCohort(t *testing.T, ctx context.Context, clients []*baselineClient, tar
 			result.QuietOverlap++
 		}
 		trackReply(t, clients, target, r)
+		result.ids = append(result.ids, r.id)
+		if r.retry {
+			result.Retries++
+		} else {
+			result.FirstAttempts++
+		}
+		if pooled && r.code != "ok" && !r.isError {
+			t.Fatalf("%s: %s missing error flag", name, r.code)
+		}
 		result.Offered++
 		result.Replies++
 		result.Outcomes[r.code]++
@@ -273,7 +289,35 @@ func runCohort(t *testing.T, ctx context.Context, clients []*baselineClient, tar
 	trackReply(t, clients, target, recovery)
 	result.RecoveryMS, result.RecoveryCode = milliseconds(recovery.latency), recovery.code
 	result.AuditBytes = auditSize(t, clients) - bytes
+	checkCohort(t, result, pooled)
 	return result
+}
+
+func checkCohort(t *testing.T, c cohortResult, pooled bool) {
+	t.Helper()
+	if c.FirstAttempts != c.Logical || c.Offered != c.Replies || c.FirstAttempts+c.Retries != c.Offered ||
+		c.RecoveryCode != "ok" || c.RecoveryMS > 1000 || (c.ErrorMaxMS != nil && *c.ErrorMaxMS > 1000) {
+		t.Fatalf("%s: workload totals, maximum error latency or recovery missed its target: %+v", c.Name, c)
+	}
+	if c.Name == "native_quota" {
+		want := "unavailable"
+		if pooled {
+			want = "busy"
+		}
+		if c.Retries != 4 || c.Outcomes[want] != 9 || c.Quiet[want] != 1 || c.Connections.Start != 1 {
+			t.Fatalf("native quota: outcomes %v, quiet %v, retries %d, starting sessions %d", c.Outcomes, c.Quiet, c.Retries, c.Connections.Start)
+		}
+		return
+	}
+	wantQuiet := 1
+	if c.Name == "sustained" {
+		wantQuiet = 3
+	}
+	if c.Quiet["ok"] != wantQuiet || c.QuietP95 == nil || *c.QuietP95 > 1000 ||
+		c.Reads == 0 || c.Reads+c.Outcomes["busy"] != c.Offered || (!pooled && c.Reads != c.Offered) ||
+		(c.Name == "sustained" && c.Reads != c.Offered) {
+		t.Fatalf("%s: quiet or ordinary workload missed its target: outcomes %v, quiet %v", c.Name, c.Outcomes, c.Quiet)
+	}
 }
 
 type engineResult struct {
@@ -285,7 +329,7 @@ type engineResult struct {
 	PeakRSSKiB   int64             `json:"largest_child_peak_rss_kib"`
 }
 
-func measureEngine(t *testing.T, binary, catalog string, target *Target) engineResult {
+func measureEngine(t *testing.T, binary, catalog string, target, quota *Target, pooled bool) engineResult {
 	t.Helper()
 	ctx, stop := context.WithTimeout(t.Context(), 50*time.Second)
 	defer stop()
@@ -309,10 +353,18 @@ func measureEngine(t *testing.T, binary, catalog string, target *Target) engineR
 		names = append(names, "native_quota")
 	}
 	for _, name := range names {
-		result.Cohorts = append(result.Cohorts, runCohort(t, ctx, clients, target, observer, name))
+		cohortTarget := target
+		if name == "native_quota" {
+			cohortTarget = quota
+		}
+		observer.reader = cohortTarget.Username
+		result.Cohorts = append(result.Cohorts, runCohort(t, ctx, clients, cohortTarget, observer, name, pooled))
 	}
+	observer.reader = target.Username
+	records := make(map[string]auditRecord)
 	for _, c := range clients {
-		for _, a := range c.checkAudit(t) {
+		for id, a := range c.checkAudit(t) {
+			records[id] = a
 			// All four processes run as the same OS user even though requests and sessions differ.
 			if a.Caller != baselineUser(t) {
 				t.Fatal("unexpected local audit caller")
@@ -330,8 +382,47 @@ func measureEngine(t *testing.T, binary, catalog string, target *Target) engineR
 		}
 		result.PeakRSSKiB = max(result.PeakRSSKiB, rss)
 	}
+	if pooled {
+		for i := range result.Cohorts {
+			c := &result.Cohorts[i]
+			admitted := 0
+			for _, id := range c.ids {
+				a := records[id]
+				if a.DBAdmitted == nil {
+					t.Fatal("missing driver admission receipt")
+				}
+				if *a.DBAdmitted {
+					admitted++
+				} else if a.Outcome != "busy" {
+					t.Fatal("unexpected pre-driver result", a.Outcome)
+				}
+			}
+			c.Admitted = &admitted
+			if admitted < c.Reads || (c.Name == "native_quota" && admitted != 9) {
+				t.Fatalf("%s: unexpected driver admissions %d", c.Name, admitted)
+			}
+		}
+	}
 	result.Cancellation = measureCancellation(t, ctx, binary, catalog, target, observer)
 	return result
+}
+
+func writeFixtureCatalog(t *testing.T, targets []*Target) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "fixture.toml")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := toml.NewEncoder(f).Encode(struct {
+		Targets []*Target `toml:"targets"`
+	}{targets}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
 
 func TestLocalLoadBaseline(t *testing.T) {
@@ -350,6 +441,15 @@ func TestLocalLoadBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The quota target has the same approved data and an independent login.
+	// None of the four processes warms this target before its quota cohort.
+	quota := *catalog.byName["demo-postgres"]
+	quota.Name, quota.Username = "baseline-pg-quota", "meter_quota_reader"
+	path = writeFixtureCatalog(t, append(slices.Clone(catalog.Targets), &quota))
+	policy := os.Getenv("DB_MCP_BASELINE_POLICY")
+	if policy != "legacy" && policy != "pooled" {
+		t.Fatal("expected comparison policy")
+	}
 	report := struct {
 		Revision string         `json:"revision"`
 		Started  string         `json:"started_utc"`
@@ -365,7 +465,7 @@ func TestLocalLoadBaseline(t *testing.T) {
 		if target == nil || target.Engine != fixture.engine || target.Host != "127.0.0.1" || target.Port != fixture.port || target.Database != "meter_demo" || target.Username != "meter_reader" || target.Environment != "local" || target.TLS != "local" {
 			t.Fatal("expected the private synthetic fixture")
 		}
-		report.Engines = append(report.Engines, measureEngine(t, binary, path, target))
+		report.Engines = append(report.Engines, measureEngine(t, binary, path, target, &quota, policy == "pooled"))
 	}
 	body, err := json.MarshalIndent(report, "", "  ")
 	if err != nil {

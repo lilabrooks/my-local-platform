@@ -249,7 +249,7 @@ func TestDemoSQLScalarTypes(t *testing.T) {
 		{"demo-postgres", "SELECT ROW('internal', 42), CAST(1.234567890123456789 AS NUMERIC(30,18)), CAST('2026-11-27' AS DATE) FROM readings LIMIT 1"},
 		{"demo-mysql", "SELECT ST_GeomFromText('POINT(1 2)'), CAST(1.234567890123456789 AS DECIMAL(30,18)), CAST('2026-11-27' AS DATE) FROM readings LIMIT 1"},
 	} {
-		result, err := readSQL(t.Context(), cat.byName[test.target], "scalar-proof", statement{text: test.query}, false)
+		result, err := fixturePools(t).readSQL(t.Context(), cat.byName[test.target], &auditRecord{ID: "scalar-proof"}, statement{text: test.query}, false)
 		if err != nil {
 			t.Fatal(test.target, err)
 		}
@@ -299,16 +299,23 @@ func TestDemoDeniedOverStdio(t *testing.T) {
 func TestDemoPostgresRequiresTLS(t *testing.T) {
 	pg := *demoCatalog(t).byName["demo-postgres"]
 	query := statement{text: "SELECT COUNT(*) FROM readings"}
-	control, err := readSQL(t.Context(), &pg, "local-tls-control", query, false)
+	control, err := fixturePools(t).readSQL(t.Context(), &pg, &auditRecord{ID: "local-tls-control"}, query, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	checkJSON(t, control["rows"], `[[64]]`)
 	pg.TLS = "verify"
-	_, err = readSQL(t.Context(), &pg, "local-tls-required", query, false)
+	_, err = fixturePools(t).readSQL(t.Context(), &pg, &auditRecord{ID: "local-tls-required"}, query, false)
 	if err == nil || !strings.Contains(err.Error(), "server refused TLS connection") {
 		t.Fatalf("expected the verified driver to stop at the plaintext fixture: %v", err)
 	}
+}
+
+func fixturePools(t *testing.T) *readPools {
+	t.Helper()
+	p := newReadPools(8, 4)
+	t.Cleanup(p.close)
+	return p
 }
 
 func TestDemoSQLTransactionGuards(t *testing.T) {
@@ -338,17 +345,19 @@ func TestDemoSQLTransactionGuards(t *testing.T) {
 			if n, err := res.RowsAffected(); err != nil || n != 0 {
 				t.Fatal("expected zero affected rows", n, err)
 			}
-			_, err = readSQL(t.Context(), &target, "transaction-proof", statement{text: update}, false)
+			_, err = fixturePools(t).readSQL(t.Context(), &target, &auditRecord{ID: "transaction-proof"}, statement{text: update}, false)
 			var pg *pgconn.PgError
 			var my *mysql.MySQLError
-			if !(errors.As(err, &pg) && pg.Code == "25006" || errors.As(err, &my) && my.Number == 1792) {
+			readOnlyDenied := errors.As(err, &pg) && pg.Code == "25006" || errors.As(err, &my) && my.Number == 1792
+			if !readOnlyDenied {
 				t.Fatalf("missing native read-only transaction rejection: %v", err)
 			}
 			// Keep the client deadline later than the configured database timer.
 			ctx, cancel := context.WithTimeout(t.Context(), queryTimeout+10*time.Second)
 			defer cancel()
-			_, err = readSQL(ctx, cat.byName[name], "deadline-proof", statement{text: slow}, false)
-			if !(errors.As(err, &pg) && pg.Code == "57014" || errors.As(err, &my) && my.Number == 3024) || ctx.Err() != nil {
+			_, err = fixturePools(t).readSQL(ctx, cat.byName[name], &auditRecord{ID: "deadline-proof"}, statement{text: slow}, false)
+			nativeTimeout := errors.As(err, &pg) && pg.Code == "57014" || errors.As(err, &my) && my.Number == 3024
+			if !nativeTimeout || ctx.Err() != nil {
 				t.Fatalf("expected the database to stop the query first: %v (%v)", err, ctx.Err())
 			}
 			if code, _ := publicError(ctx, err); code != "timeout" {
@@ -366,7 +375,7 @@ func checkSQLCancellation(t *testing.T, observer *sql.DB, target *Target, slow s
 	var params []any
 	if target.Engine == "mysql" {
 		lookup = "SELECT COUNT(*) FROM information_schema.processlist WHERE id <> CONNECTION_ID() AND info = ?"
-		params = []any{slow}
+		params = []any{"/*meter-mcp/cancel-proof*/ " + slow}
 	}
 	waitFor := func(want int, bound time.Duration) {
 		t.Helper()
@@ -393,7 +402,7 @@ func checkSQLCancellation(t *testing.T, observer *sql.DB, target *Target, slow s
 	defer stop()
 	done := make(chan error, 1)
 	go func() {
-		_, err := readSQL(client, target, "cancel-proof", statement{text: slow}, false)
+		_, err := fixturePools(t).readSQL(client, target, &auditRecord{ID: "cancel-proof"}, statement{text: slow}, false)
 		done <- err
 	}()
 	waitFor(1, 5*time.Second)
@@ -407,9 +416,9 @@ func checkSQLCancellation(t *testing.T, observer *sql.DB, target *Target, slow s
 	case <-time.After(3 * time.Second):
 		t.Fatal("client did not return after cancellation")
 	}
-	// The server can stop immediately or on its native timer. Allow for
-	// polling and CI scheduling after the 15-second database limit.
-	waitFor(0, time.Until(start.Add(queryTimeout+2*time.Second)))
+	// This guard checks normal cancellation. The unavailable-control test
+	// covers work that remains admitted until the native fallback.
+	waitFor(0, time.Second)
 	t.Logf("canceled client returned; server query gone after %s", time.Since(start).Round(time.Millisecond))
 }
 
@@ -437,7 +446,7 @@ func TestDemoMongoNullFilters(t *testing.T) {
 			}
 			// Shape one existing fixture row in memory on the server.
 			one := mongo.Pipeline{stage("$limit", 1), stage("$project", stage("state", tc.field))}
-			result, err := readMongo(t.Context(), target, "null-proof", "readings", append(one, count...), 1, false)
+			result, err := fixturePools(t).readMongo(t.Context(), target, &auditRecord{ID: "null-proof"}, "readings", append(one, count...), 1, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -459,7 +468,7 @@ func TestDemoMongoDoubleFilter(t *testing.T) {
 	}
 	// A Decimal128 0.1 would not equal this native BSON double.
 	one := mongo.Pipeline{stage("$limit", 1), stage("$project", stage("watts", stage("$literal", 0.1)))}
-	result, err := readMongo(t.Context(), target, "double-proof", "readings", append(one, count...), 1, false)
+	result, err := fixturePools(t).readMongo(t.Context(), target, &auditRecord{ID: "double-proof"}, "readings", append(one, count...), 1, false)
 	if err != nil {
 		t.Fatal(err)
 	}

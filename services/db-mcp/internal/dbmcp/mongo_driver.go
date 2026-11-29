@@ -53,21 +53,14 @@ func mongoOptions(t *Target) (*options.ClientOptions, error) {
 	return opts, nil
 }
 
-func readMongo(ctx context.Context, t *Target, rid, collection string, p mongo.Pipeline, cap int, explain bool) (document, error) {
-	opts, err := mongoOptions(t)
+func (p *readPools) readMongo(ctx context.Context, t *Target, record *auditRecord, collection string, pipeline mongo.Pipeline, cap int, explain bool) (document, error) {
+	h, release, err := p.acquire(t, record)
 	if err != nil {
 		return nil, err
 	}
-	client, err := mongo.Connect(opts)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-		defer cancel()
-		_ = client.Disconnect(cleanup)
-	}()
-	return mongoCommand(ctx, client.Database(t.Database), opts.ReadPreference, rid, collection, p, cap, explain)
+	defer release()
+	db := h.client.Database(t.Database)
+	return mongoCommand(ctx, db, h.preference, record.ID, collection, pipeline, cap, explain)
 }
 
 func mongoCommand(ctx context.Context, db *mongo.Database, rp *readpref.ReadPref, rid, collection string, p mongo.Pipeline, cap int, explain bool) (document, error) {

@@ -171,7 +171,7 @@ func (r *Router) route(ctx context.Context, a *auditEvent, args json.RawMessage)
 				}
 				if !*result.OK {
 					switch result.Code {
-					case "denied", "refused", "invalid_query", "timeout", "canceled", "unavailable":
+					case "denied", "refused", "invalid_query", "timeout", "canceled", "unavailable", "busy":
 						return body, result.Code
 					}
 				}

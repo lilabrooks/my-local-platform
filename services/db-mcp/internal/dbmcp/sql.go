@@ -60,6 +60,7 @@ type predicate struct {
 }
 
 type statement struct {
+	tag    string // Internal MySQL request attribution, added after compilation.
 	text   string
 	args   []any
 	object string // Resolved catalog object for the audit record.

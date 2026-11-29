@@ -99,7 +99,7 @@ func (c *stdioClient) checkAudit(t *testing.T) map[string]auditRecord {
 			t.Fatal(err)
 		}
 		for key := range fields {
-			if !slices.Contains([]string{"request_id", "operation", "caller", "outcome", "target", "object", "rows", "bytes", "elapsed_ms"}, key) {
+			if !slices.Contains([]string{"request_id", "operation", "caller", "outcome", "target", "object", "rows", "bytes", "elapsed_ms", "db_admitted"}, key) {
 				t.Errorf("unexpected audit field %s", key)
 			}
 		}
@@ -131,12 +131,14 @@ func TestStdioChild(t *testing.T) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	s, err := NewServer(cat, "fixture-user", os.Stderr)
+	tools, err := LoadTools()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	if err = s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+	err = tools.LocalServer(cat, "fixture-user", os.Stderr).Run(context.Background(), &mcp.StdioTransport{})
+	tools.Close()
+	if err != nil {
 		os.Exit(1)
 	}
 	os.Exit(0)

@@ -28,7 +28,14 @@ type definition struct {
 }
 
 // Tools holds the same resolved input contracts for stdio, the IAM router and the executor.
-type Tools struct{ definitions map[string]definition }
+type Tools struct {
+	definitions map[string]definition
+	pools       *readPools
+}
+
+// Close drains admitted database work and retires this server's reader connections.
+func (t *Tools) Close() { t.pools.close() }
+
 type arguments struct {
 	Target     string            `json:"target"`
 	Database   string            `json:"database"`
@@ -53,21 +60,19 @@ type auditRecord struct {
 	Outcome          string `json:"outcome"`
 	AttemptedOutcome string `json:"attempted_outcome,omitempty"`
 	AuditState       string `json:"audit_state,omitempty"`
+	DBAdmitted       *bool  `json:"db_admitted,omitempty"`
 	Rows             *int   `json:"rows,omitempty"`
 	Bytes            int    `json:"bytes"`
 	Elapsed          int64  `json:"elapsed_ms"`
 }
 type application struct {
 	catalog *Catalog
+	pools   *readPools
 	caller  string
 }
 
-func NewServer(catalog *Catalog, caller string, audit io.Writer) (*mcp.Server, error) {
-	tools, err := LoadTools()
-	if err != nil {
-		return nil, err
-	}
-	app := &application{catalog: catalog, caller: caller}
+func (tools *Tools) LocalServer(catalog *Catalog, caller string, audit io.Writer) *mcp.Server {
+	app := &application{catalog: catalog, pools: tools.pools, caller: caller}
 	sink := NewAuditSink(audit)
 	return tools.Server(func(ctx context.Context, name string, raw json.RawMessage) (json.RawMessage, error) {
 		var id [16]byte
@@ -75,7 +80,7 @@ func NewServer(catalog *Catalog, caller string, audit io.Writer) (*mcp.Server, e
 			return nil, errors.New("request ID unavailable")
 		}
 		return app.call(ctx, name, tools.definitions[name].shape, raw, hex.EncodeToString(id[:]), sink.Reserve())
-	}), nil
+	})
 }
 
 func LoadTools() (*Tools, error) {
@@ -95,7 +100,11 @@ func LoadTools() (*Tools, error) {
 		def.shape = shape
 		definitions[name] = def
 	}
-	return &Tools{definitions}, nil
+	pools, err := configuredPools()
+	if err != nil {
+		return nil, err
+	}
+	return &Tools{definitions: definitions, pools: pools}, nil
 }
 
 func (t *Tools) Server(call func(context.Context, string, json.RawMessage) (json.RawMessage, error)) *mcp.Server {
@@ -145,7 +154,7 @@ func (t *Tools) Execute(ctx context.Context, catalog *Catalog, audit *AuditSlot,
 		audit.Release()
 		return nil, errors.New("unknown tool")
 	}
-	app := application{catalog: catalog, caller: caller}
+	app := application{catalog: catalog, pools: t.pools, caller: caller}
 	return app.call(ctx, name, def.shape, raw, requestID, audit)
 }
 
@@ -291,7 +300,7 @@ func (app *application) dispatch(ctx context.Context, name string, a arguments, 
 			return nil, err
 		}
 		record.Object = stmt.object
-		return readSQL(ctx, t, record.ID, stmt, name == "explain_query")
+		return app.pools.readSQL(ctx, t, record, stmt, name == "explain_query")
 	}
 	if name == "run_sql" {
 		return nil, refusal("Tool does not apply to this engine.")
@@ -308,7 +317,7 @@ func (app *application) dispatch(ctx context.Context, name string, a arguments, 
 	if err != nil {
 		return nil, err
 	}
-	result, err := readMongo(ctx, t, record.ID, a.Collection, pipeline, cap, name == "explain_query")
+	result, err := app.pools.readMongo(ctx, t, record, a.Collection, pipeline, cap, name == "explain_query")
 	if err != nil || name != "mongo_count" {
 		return result, err
 	}

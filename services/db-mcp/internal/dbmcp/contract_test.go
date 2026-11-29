@@ -308,6 +308,13 @@ func TestSafeErrorCodes(t *testing.T) {
 	}{
 		{&pgconn.PgError{Code: "22P02", Message: secret}, "invalid_query"},
 		{&pgconn.PgError{Code: "42501", Message: secret}, "denied"},
+		{&pgconn.PgError{Code: "53300", Message: secret}, "busy"},
+		{errBusy, "busy"},
+		{&mysql.MySQLError{Number: 1040, Message: secret}, "busy"},
+		{&mysql.MySQLError{Number: 1203, Message: secret}, "busy"},
+		{&mysql.MySQLError{Number: 1226, Message: secret + " 'max_user_connections'"}, "busy"},
+		{&mysql.MySQLError{Number: 1226, Message: secret + " 'max_connections_per_hour'"}, "busy"},
+		{&mysql.MySQLError{Number: 1226, Message: secret + " 'max_queries_per_hour'"}, "unavailable"},
 		{&pgconn.PgError{Code: "28P01", Message: secret}, "unavailable"},
 		{&mysql.MySQLError{Number: 1140, Message: secret}, "invalid_query"},
 		{&mysql.MySQLError{Number: 1045, Message: secret}, "unavailable"},
