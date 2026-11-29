@@ -65,6 +65,42 @@ func TestReadPoolsAdmissionRotationAndShutdown(t *testing.T) {
 	}
 }
 
+func TestMySQLStatementTag(t *testing.T) {
+	const id = "000000000000000ffe0123456789abcd"
+	tag, err := mysqlStatementTag(id)
+	if err != nil || tag != "/*meter-mcp/"+id+"*/ " {
+		t.Fatal("request ID did not round-trip", tag, err)
+	}
+	for _, s := range []string{"", id[:31], id + "0", "g" + id[1:], id[:31] + "-"} {
+		if _, err := mysqlStatementTag(s); err == nil {
+			t.Fatal("accepted a malformed request ID", s)
+		}
+	}
+}
+
+func TestPoolCredentialFingerprintScope(t *testing.T) {
+	target := *demoCatalog(t).byName["demo-postgres"]
+	target.passwordValue = "fixture-initial"
+	first, other := newReadPools(1, 1), newReadPools(1, 1)
+	defer first.close()
+	defer other.close()
+	fingerprint := func(owner *readPools) connectionKey {
+		_, key, err := poolSettings(&target, owner.macKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	initial := fingerprint(first)
+	if initial != fingerprint(first) || initial.credentialMAC == fingerprint(other).credentialMAC {
+		t.Fatal("credential fingerprint escaped its pool owner or was unstable")
+	}
+	target.passwordValue = "fixture-replacement"
+	if initial.credentialMAC == fingerprint(first).credentialMAC {
+		t.Fatal("credential replacement did not change the fingerprint")
+	}
+}
+
 func TestReadPoolConfiguration(t *testing.T) {
 	t.Setenv("DB_MCP_MAX_IN_FLIGHT", "2")
 	t.Setenv("DB_MCP_POOL_SIZE", "1")

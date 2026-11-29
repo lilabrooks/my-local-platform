@@ -2,6 +2,8 @@ package dbmcp
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"errors"
@@ -29,6 +31,7 @@ type readPools struct {
 	targets   map[string]*targetPool
 	inFlight  chan struct{}
 	perTarget int
+	macKey    []byte
 	closed    bool
 	work      sync.WaitGroup
 }
@@ -54,7 +57,7 @@ type pooledTarget struct {
 type connectionKey struct {
 	engine, host, database, user, tlsMode, authDB, replica, preference string
 	port                                                               int
-	password, ca                                                       [sha256.Size]byte
+	credentialMAC, ca                                                  [sha256.Size]byte
 }
 
 func configuredPools() (*readPools, error) {
@@ -85,12 +88,17 @@ func poolLimit(name string, fallback int) (int, error) {
 }
 
 func newReadPools(limit, size int) *readPools {
-	return &readPools{targets: make(map[string]*targetPool), inFlight: make(chan struct{}, limit), perTarget: size}
+	return &readPools{
+		targets:   make(map[string]*targetPool),
+		inFlight:  make(chan struct{}, limit),
+		perTarget: size,
+		macKey:    []byte(rand.Text()),
+	}
 }
 
 // Capture the exact credential and trust material used to create the drivers.
 // An unreadable file cannot authorize use of a previously authenticated pool.
-func poolSettings(t *Target) (Target, connectionKey, error) {
+func poolSettings(t *Target, macKey []byte) (Target, connectionKey, error) {
 	cfg := *t
 	password, err := t.password()
 	if err != nil || password == "" {
@@ -103,9 +111,13 @@ func poolSettings(t *Target) (Target, connectionKey, error) {
 			return cfg, connectionKey{}, err
 		}
 	}
+	// Rotation needs equality only within this pool owner. Its random key keeps
+	// the fingerprint from serving as a portable verifier for the password.
+	mac := hmac.New(sha256.New, macKey)
+	_, _ = mac.Write([]byte(password))
 	key := connectionKey{engine: t.Engine, host: t.Host, database: t.Database, user: t.Username, tlsMode: t.TLS,
 		authDB: t.AuthDatabase, replica: t.ReplicaSet, preference: t.ReadPreference, port: t.Port,
-		password: sha256.Sum256([]byte(password)), ca: sha256.Sum256(cfg.caPEM)}
+		credentialMAC: [sha256.Size]byte(mac.Sum(nil)), ca: sha256.Sum256(cfg.caPEM)}
 	return cfg, key, nil
 }
 
@@ -164,13 +176,13 @@ func (p *targetPool) retireLocked() {
 	}
 }
 
-func (p *targetPool) take(t *Target, size int) (*pooledTarget, error) {
+func (p *targetPool) take(t *Target, size int, macKey []byte) (*pooledTarget, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.users >= size {
 		return nil, errBusy
 	}
-	cfg, key, err := poolSettings(t)
+	cfg, key, err := poolSettings(t, macKey)
 	if err != nil {
 		p.retireLocked()
 		return nil, err
@@ -221,7 +233,7 @@ func (p *readPools) acquire(t *Target, record *auditRecord) (*pooledTarget, func
 	}
 	p.mu.Unlock()
 	release := func() { <-p.inFlight; p.work.Done() }
-	h, err := slot.take(t, p.perTarget)
+	h, err := slot.take(t, p.perTarget, p.macKey)
 	if err != nil {
 		release()
 		return nil, nil, err

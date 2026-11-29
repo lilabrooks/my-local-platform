@@ -5,21 +5,33 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
-	"regexp"
+	"fmt"
 	"strconv"
 	"time"
 )
 
-var safeRequestTag = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,48}$`)
+// Both entry points issue 128-bit hexadecimal request IDs. Generate the SQL
+// comment exclusively from integers while keeping it identical to the audit ID.
+func mysqlStatementTag(rid string) (string, error) {
+	if len(rid) == 32 {
+		high, hiErr := strconv.ParseUint(rid[:16], 16, 64)
+		low, loErr := strconv.ParseUint(rid[16:], 16, 64)
+		if hiErr == nil && loErr == nil {
+			return fmt.Sprintf("/*meter-mcp/%016x%016x*/ ", high, low), nil
+		}
+	}
+	return "", errors.New("invalid internal request ID")
+}
 
 func (h *pooledTarget) readMySQL(caller context.Context, data *sql.Conn, rid string, stmt statement, explain bool) (document, error) {
-	if !safeRequestTag.MatchString(rid) {
-		return nil, errors.New("invalid internal request ID")
+	tag, err := mysqlStatementTag(rid)
+	if err != nil {
+		return nil, err
 	}
-	stmt.tag = "/*meter-mcp/" + rid + "*/ "
+	stmt.tag = tag
 	var id uint64
 	var server string
-	err := data.QueryRowContext(caller, "SELECT CONNECTION_ID(), @@server_uuid").Scan(&id, &server)
+	err = data.QueryRowContext(caller, "SELECT CONNECTION_ID(), @@server_uuid").Scan(&id, &server)
 	if err != nil {
 		return nil, err
 	}

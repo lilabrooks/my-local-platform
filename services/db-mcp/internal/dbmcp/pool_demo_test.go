@@ -230,7 +230,7 @@ func TestDemoMySQLUnavailableControl(t *testing.T) {
 	ended := make(chan error, 1)
 	stmt := statement{text: "SELECT COUNT(*) FROM readings"}
 	go func() {
-		_, err := p.readSQL(ctx, target, &auditRecord{ID: "fallback-check"}, stmt, false)
+		_, err := p.readSQL(ctx, target, &auditRecord{ID: fixtureRequestID("fallback-check")}, stmt, false)
 		ended <- err
 	}()
 	active := waitMySQLReads(t, owner, target.Username, 1, 3*time.Second)
@@ -241,7 +241,7 @@ func TestDemoMySQLUnavailableControl(t *testing.T) {
 	stop()
 	time.Sleep(time.Second)
 	waitMySQLReads(t, owner, target.Username, 1, 500*time.Millisecond)
-	_, err = p.readSQL(t.Context(), target, &auditRecord{ID: "overlap"}, stmt, false)
+	_, err = p.readSQL(t.Context(), target, &auditRecord{ID: fixtureRequestID("overlap")}, stmt, false)
 	if !errors.Is(err, errBusy) {
 		t.Fatal("residual server work lost its slot", err)
 	}
@@ -256,7 +256,7 @@ func TestDemoMySQLUnavailableControl(t *testing.T) {
 	waitMySQLReads(t, owner, target.Username, 0, time.Second)
 	t.Logf("control unavailable: active read retained its only slot, native fallback complete after %s", time.Since(begin).Round(time.Millisecond))
 	unlock()
-	out, err := p.readSQL(t.Context(), target, &auditRecord{ID: "after-fallback"}, stmt, false)
+	out, err := p.readSQL(t.Context(), target, &auditRecord{ID: fixtureRequestID("after-fallback")}, stmt, false)
 	if err != nil {
 		t.Fatal(err)
 	}

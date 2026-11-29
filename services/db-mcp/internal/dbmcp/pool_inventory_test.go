@@ -14,7 +14,7 @@ func TestDemoPoolInventory(t *testing.T) {
 		t.Run(target.Engine, func(t *testing.T) {
 			p := newReadPools(1, 1)
 			defer p.close()
-			for _, id := range []string{"inventory-first", "inventory-second"} {
+			for _, id := range []string{fixtureRequestID("inventory-first"), fixtureRequestID("inventory-second")} {
 				var err error
 				if target.Engine == "mongodb" {
 					_, err = p.readMongo(t.Context(), target, &auditRecord{ID: id}, "readings", mongo.Pipeline{}, 1, false)

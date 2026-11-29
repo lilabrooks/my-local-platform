@@ -4,7 +4,9 @@ package dbmcp
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -23,6 +25,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/event"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
+
+// Direct driver probes use the same 128-bit request ID format as both entry points.
+func fixtureRequestID(label string) string {
+	sum := sha256.Sum256([]byte(label))
+	return hex.EncodeToString(sum[:16])
+}
 
 func with(base, additional document) document {
 	args := maps.Clone(base)
@@ -249,7 +257,7 @@ func TestDemoSQLScalarTypes(t *testing.T) {
 		{"demo-postgres", "SELECT ROW('internal', 42), CAST(1.234567890123456789 AS NUMERIC(30,18)), CAST('2026-11-27' AS DATE) FROM readings LIMIT 1"},
 		{"demo-mysql", "SELECT ST_GeomFromText('POINT(1 2)'), CAST(1.234567890123456789 AS DECIMAL(30,18)), CAST('2026-11-27' AS DATE) FROM readings LIMIT 1"},
 	} {
-		result, err := fixturePools(t).readSQL(t.Context(), cat.byName[test.target], &auditRecord{ID: "scalar-proof"}, statement{text: test.query}, false)
+		result, err := fixturePools(t).readSQL(t.Context(), cat.byName[test.target], &auditRecord{ID: fixtureRequestID("scalar-proof")}, statement{text: test.query}, false)
 		if err != nil {
 			t.Fatal(test.target, err)
 		}
@@ -345,7 +353,7 @@ func TestDemoSQLTransactionGuards(t *testing.T) {
 			if n, err := res.RowsAffected(); err != nil || n != 0 {
 				t.Fatal("expected zero affected rows", n, err)
 			}
-			_, err = fixturePools(t).readSQL(t.Context(), &target, &auditRecord{ID: "transaction-proof"}, statement{text: update}, false)
+			_, err = fixturePools(t).readSQL(t.Context(), &target, &auditRecord{ID: fixtureRequestID("transaction-proof")}, statement{text: update}, false)
 			var pg *pgconn.PgError
 			var my *mysql.MySQLError
 			readOnlyDenied := errors.As(err, &pg) && pg.Code == "25006" || errors.As(err, &my) && my.Number == 1792
@@ -355,7 +363,7 @@ func TestDemoSQLTransactionGuards(t *testing.T) {
 			// Keep the client deadline later than the configured database timer.
 			ctx, cancel := context.WithTimeout(t.Context(), queryTimeout+10*time.Second)
 			defer cancel()
-			_, err = fixturePools(t).readSQL(ctx, cat.byName[name], &auditRecord{ID: "deadline-proof"}, statement{text: slow}, false)
+			_, err = fixturePools(t).readSQL(ctx, cat.byName[name], &auditRecord{ID: fixtureRequestID("deadline-proof")}, statement{text: slow}, false)
 			nativeTimeout := errors.As(err, &pg) && pg.Code == "57014" || errors.As(err, &my) && my.Number == 3024
 			if !nativeTimeout || ctx.Err() != nil {
 				t.Fatalf("expected the database to stop the query first: %v (%v)", err, ctx.Err())
@@ -371,11 +379,12 @@ func TestDemoSQLTransactionGuards(t *testing.T) {
 func checkSQLCancellation(t *testing.T, observer *sql.DB, target *Target, slow string) {
 	t.Helper()
 	slow += " /* fixture cancellation check */"
-	lookup := "SELECT COUNT(*) FROM pg_stat_activity WHERE application_name = 'meter-mcp/cancel-proof' AND state = 'active'"
-	var params []any
+	rid := fixtureRequestID("cancel-proof")
+	lookup := "SELECT COUNT(*) FROM pg_stat_activity WHERE application_name = $1 AND state = 'active'"
+	params := []any{"meter-mcp/" + rid}
 	if target.Engine == "mysql" {
 		lookup = "SELECT COUNT(*) FROM information_schema.processlist WHERE id <> CONNECTION_ID() AND info = ?"
-		params = []any{"/*meter-mcp/cancel-proof*/ " + slow}
+		params = []any{"/*meter-mcp/" + rid + "*/ " + slow}
 	}
 	waitFor := func(want int, bound time.Duration) {
 		t.Helper()
@@ -402,7 +411,7 @@ func checkSQLCancellation(t *testing.T, observer *sql.DB, target *Target, slow s
 	defer stop()
 	done := make(chan error, 1)
 	go func() {
-		_, err := fixturePools(t).readSQL(client, target, &auditRecord{ID: "cancel-proof"}, statement{text: slow}, false)
+		_, err := fixturePools(t).readSQL(client, target, &auditRecord{ID: rid}, statement{text: slow}, false)
 		done <- err
 	}()
 	waitFor(1, 5*time.Second)
