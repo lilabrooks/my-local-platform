@@ -56,7 +56,7 @@ if [[ $mode == hourly ]]; then
 fi
 cd "$out"
 if [[ $mode == hourly ]]; then
-  shasum -a 256 router.zip executor.zip fixture.tar
+  shasum -a 256 router.zip executor.zip fixture.tar | tee SHA256SUMS
 else
-  shasum -a 256 router.zip
+  shasum -a 256 router.zip | tee SHA256SUMS
 fi

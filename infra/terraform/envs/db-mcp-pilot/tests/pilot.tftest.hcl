@@ -30,6 +30,7 @@ run "identity_only" {
       aws_lambda_function_url.router.authorization_type == "AWS_IAM" &&
       aws_lambda_function.router.environment[0].variables.EXECUTOR_ARN == "" &&
       aws_lambda_function.router.environment[0].variables.PILOT_ENGINE == "mysql" &&
+      output.pilot_engines.router == "mysql" && output.pilot_engines.executor == null &&
       length(jsondecode(aws_iam_role_policy.router.policy).Statement) == 1
     )
     error_message = "The identity stage must have a signed router, no executor permission, bucket or hourly resources."
@@ -69,6 +70,7 @@ run "hourly_wiring" {
   assert {
     condition = (length(module.hourly) == 1 &&
       aws_lambda_function.router.environment[0].variables.PILOT_ENGINE == "postgres" &&
+      output.pilot_engines == { router = "postgres", executor = "postgres" } &&
       jsondecode(aws_iam_role_policy.router.policy).Statement[1].Resource == local.executor_arn &&
     aws_lambda_function.router.environment[0].variables.EXECUTOR_ARN == local.executor_arn)
     error_message = "The router must invoke only the selected private executor."
@@ -200,6 +202,7 @@ run "postgres_hourly_wiring" {
       aws_vpc_security_group_egress_rule.database.from_port == 5432 &&
       aws_vpc_security_group_egress_rule.database.to_port == 5432 &&
       aws_lambda_function.executor.environment[0].variables.PILOT_ENGINE == "postgres" &&
+      output.pilot_engine == aws_lambda_function.executor.environment[0].variables.PILOT_ENGINE &&
       aws_lambda_function.executor.environment[0].variables.DATABASE_HOST == aws_instance.fixture.private_ip &&
       !aws_instance.fixture.associate_public_ip_address &&
       strcontains(aws_instance.fixture.user_data, "postgres-container.sh") &&
@@ -231,6 +234,7 @@ run "mongodb_hourly_wiring" {
       aws_vpc_security_group_egress_rule.database.from_port == 27017 &&
       aws_vpc_security_group_egress_rule.database.to_port == 27017 &&
       aws_lambda_function.executor.environment[0].variables.PILOT_ENGINE == "mongodb" &&
+      output.pilot_engine == aws_lambda_function.executor.environment[0].variables.PILOT_ENGINE &&
       aws_lambda_function.executor.environment[0].variables.DATABASE_HOST == aws_instance.fixture.private_ip &&
       !aws_instance.fixture.associate_public_ip_address &&
       strcontains(aws_instance.fixture.user_data, "mongodb-container.sh") &&

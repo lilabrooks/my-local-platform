@@ -23,7 +23,7 @@ func liveProfileEnv(profile string) []string {
 
 // This opt-in test uses a deployed candidate. It does not provision resources.
 func TestLivePilot(t *testing.T) {
-	engine, err := ParseEngine(os.Getenv("PILOT_ENGINE"))
+	engine, err := explicitEngine(os.Getenv("PILOT_ENGINE"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,6 +79,7 @@ func TestLivePilot(t *testing.T) {
 				if !ok || target["target"] != engine.Target() || target["engine"] != string(engine) {
 					t.Fatal("reader discovered the wrong target")
 				}
+				t.Logf("signed reader discovery: engine=%s target=%s", target["engine"], target["target"])
 			}
 			readOutcome := "ok"
 			switch {
@@ -125,5 +126,5 @@ func TestLivePilot(t *testing.T) {
 	if err := waitForPilotAudit(ctx, expected, phase == "hourly", readLogs, 5*time.Second); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("%s CloudWatch audit receipts verified for both callers", phase)
+	t.Logf("%s CloudWatch audit receipts verified for both callers on %s", phase, engine.Target())
 }

@@ -220,6 +220,13 @@ resource "aws_iam_role_policy" "executor" {
     { Effect = "Deny", Action = local.eni_actions, Resource = "*", Condition = { ArnEquals = { "lambda:SourceFunctionArn" = local.executor_arn } } }
   ] })
 }
+locals {
+  executor_environment = merge({
+    PILOT_ACCOUNT = var.account, READER_ROLE_ID = var.reader_role,
+    PILOT_ENGINE  = var.engine, DATABASE_HOST = local.ip, READER_SECRET_ARN = aws_secretsmanager_secret.reader.arn
+  }, var.engine == "mysql" ? { MYSQL_HOST = local.ip } : {})
+}
+
 resource "aws_lambda_function" "executor" {
   function_name    = "${local.name}-executor"
   role             = aws_iam_role.executor.arn
@@ -234,11 +241,10 @@ resource "aws_lambda_function" "executor" {
     subnet_ids         = [aws_subnet.private.id]
     security_group_ids = [aws_security_group.role["executor"].id]
   }
-  environment {
-    variables = merge({
-      PILOT_ACCOUNT = var.account, READER_ROLE_ID = var.reader_role,
-      PILOT_ENGINE  = var.engine, DATABASE_HOST = local.ip, READER_SECRET_ARN = aws_secretsmanager_secret.reader.arn
-    }, var.engine == "mysql" ? { MYSQL_HOST = local.ip } : {})
-  }
+  environment { variables = local.executor_environment }
   depends_on = [aws_iam_role_policy.executor]
+}
+
+output "pilot_engine" {
+  value = local.executor_environment.PILOT_ENGINE
 }
