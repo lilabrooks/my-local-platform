@@ -61,3 +61,30 @@ establish signed result correctness and access boundaries. Query plans, cold
 reads, capacity and AWS services were outside this run.
 [Independent warmed performance measurements](../scale/results/2026-11-29/README.md) ·
 [Three-engine AWS pilot status](../pilot/README.md#three-engine-live-pilot)
+
+## Rerun with TLS recovery and credential checks
+
+From 20:58:08 to 20:59:53 UTC on November 29, the three larger rehearsals
+passed again on the commit that merged the pilot credential and TLS changes.
+The native reader and compiled signed client returned every count in the
+table above on all three engines. The canonical 32 of 64 also passed through
+the race-enabled in-process client before each owner added the extra records.
+[Tested merge commit](https://github.com/lilabrooks/my-local-platform/commit/9556fedfe92b88cb2213dba06c4d10d658c48ff6)
+
+For each engine, the verifier used an unrelated CA, restored the trusted CA,
+tried an uncertified hostname on the same reachable database, and restored
+the certified address. The two invalid configurations returned `unavailable`. Each
+restoration returned 32. The observer was denied before credential
+lookup. All expected router and executor receipts matched in both canonical
+transports and in the expanded compiled-client phase. PostgreSQL restarted,
+returned 32, and passed the check that both postmasters omitted the reader
+password variable. Each command verified removal of its container, captured
+volumes and scratch directory before the next engine started. A fourth run
+with `PILOT_LOCAL_SCALE` unset completed at 21:00:19 UTC. It stopped after
+the two canonical MySQL checks and verified cleanup.
+[TLS checks and credential-file evidence](2026-11-29-pilot-tls-and-fixture-credentials.md)
+
+The personal AWS plan calls for a canonical deployment and a separate expanded
+deployment on each engine. The expanded AWS profile and its live receipts are
+pending. [Larger signed AWS run](../pilot/README.md#larger-signed-aws-run) ·
+[AWS qualification issue #196](https://github.com/lilabrooks/my-local-platform/issues/196)
