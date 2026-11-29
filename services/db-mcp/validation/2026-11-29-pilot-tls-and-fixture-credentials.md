@@ -12,6 +12,10 @@ recovered 32 when the certified address was restored.
 | PostgreSQL 19.0 | 124,481,024 | `2187e061ecb02cf9e2882f4965f9fe019232d1430944dea3938d81795d5c050b` |
 | MongoDB 9.0.8, standalone | 397,712,384 | `0e9a2e13fe3d6720a28c25126de1c8dc6d1c71d4ffc8eb5b1de3287c4f80019e` |
 
+The hashes identify local working-tree archives produced before the TLS and
+credential changes were committed. The retained receipts include the archive
+hashes and omit the source SHA.
+
 The harness checked that the alias reached the same loopback IP and port
 as the certified address. On the host, OpenSSL 4.1.0 connected to each
 running database, verified the presented certificate against its IP, and
@@ -27,6 +31,9 @@ and the source private key (`root:root`), and on the working key
 (`mysql:mysql`). UID 65534 could read none of those four files. PostgreSQL
 and MongoDB also checked the root ownership and `0400` mode of their
 imported secrets and denied UID 65534 access to the working private key.
+The pinned MySQL entrypoint reads both password files during startup and
+exports their values into the server process environment. The UID check
+above measures access to files. The MCP connects as the view-only reader.
 
 On PostgreSQL, the one-time seed process read the password, removed its
 short-lived copy and passed it to the seed SQL. The running postmaster's
