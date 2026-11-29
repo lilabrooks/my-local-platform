@@ -350,12 +350,21 @@ read. The [original baseline](baseline/results/2026-11-28/README.md) and
 
 ### Impact on a database-sharing application
 
-On the 64-row local fixtures, an independent application committed and read
-back every update with and without concurrent MCP reads. The largest p95
-change was on MongoDB, where application writes went from 0.948 to 2.723 ms.
-A deliberately held 750 ms SQL read blocked a schema migration on both
-PostgreSQL and MySQL. Coordinate migrations with long-running reads and
-measure the application's own latency budget on the intended deployment.
+On the 64-row fixtures, an independent application committed and read back
+all 40 updates per condition on every engine. Short bursts varied across
+runs and engines. Use the application's own workload to set a latency budget.
+
+A 750 ms MCP read held a lock a migration needed on PostgreSQL and MySQL.
+A one-row application update beside the reader took under 1 ms on each.
+Once the migration queued, the same update took 738 ms and 748 ms,
+respectively. Give migrations a session-level lock timeout that fits the
+application's budget, or schedule them around long reads. The MCP's 15 s
+query deadline applies to its own request. The per-process admission limit
+controls how many calls can run. Set the application's lock budget separately.
+
+MongoDB sort, group and distinct returned `unavailable` with no partial
+rows when the test reduced the server memory limits below the work needed.
+Keep disk use disabled for these reads.
 [Workload, plans, lock waits and raw measurements](validation/2026-11-29-application-impact.md)
 
 ### View grants and client sessions
