@@ -229,6 +229,33 @@ func TestAmbiguousOrderLabels(t *testing.T) {
 	}
 }
 
+func TestImplicitCountOrderLabel(t *testing.T) {
+	cat := demoCatalog(t)
+	pg := cat.byName["demo-postgres"]
+	my := cat.byName["demo-mysql"]
+	for _, columns := range []string{"COUNT(*), state AS count", "state AS count, COUNT(*)"} {
+		query := "SELECT " + columns + " FROM readings GROUP BY state ORDER BY count"
+		if stmt, err := compileSQL(pg, query, nil, 2); err != badSQL {
+			t.Errorf("postgres %s: got %q (%v), want refusal", query, stmt.text, err)
+		}
+		if _, err := compileSQL(my, query, nil, 2); err != nil {
+			t.Errorf("mysql %s: %v", query, err)
+		}
+	}
+	for _, query := range []string{
+		`SELECT COUNT(*), state AS "Count" FROM readings GROUP BY state ORDER BY "Count"`,
+		"SELECT COUNT(*), COUNT(*) AS count FROM readings ORDER BY count",
+		"SELECT COUNT(*), state AS count FROM readings GROUP BY state ORDER BY state",
+	} {
+		if _, err := compileSQL(pg, query, nil, 2); err != nil {
+			t.Errorf("postgres %s: %v", query, err)
+		}
+	}
+	if stmt, err := compileSQL(pg, "SELECT COUNT(*) FROM readings ORDER BY count", nil, 2); err != badSQL {
+		t.Errorf("implicit label alone: got %q (%v), want refusal", stmt.text, err)
+	}
+}
+
 func TestArgumentsHonorExactSchemaKeys(t *testing.T) {
 	var defs map[string]definition
 	if err := json.Unmarshal(toolContract, &defs); err != nil {

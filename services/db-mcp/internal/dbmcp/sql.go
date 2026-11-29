@@ -204,6 +204,10 @@ func compileSQL(t *Target, source string, params []any, cap int) (statement, err
 			orderable = append(orderable, alias)
 			output(c.quote(alias), expr)
 			expr += " AS " + c.quote(alias)
+		} else if item.Count && t.Engine == "postgres" {
+			// PostgreSQL names this output count. Record it for ambiguity checks
+			// without adding an implicit field to the catalog's ordering rules.
+			output(c.quote("count"), expr)
 		}
 		columns = append(columns, expr)
 	}

@@ -61,6 +61,21 @@ func TestDemoNullOrdering(t *testing.T) {
 				query := "SELECT " + tc.columns + " FROM null_order_rows " + tc.order
 				client.call(t, scoped.Name, "run_sql", document{"target": scoped.Name, "database": scoped.Database, "sql": query}, false)
 			}
+			// PostgreSQL gives the unaliased aggregate the same name as the
+			// projected column. On MySQL, only the projected column is named count.
+			for _, tc := range []struct{ columns, mysqlRows string }{
+				{"COUNT(*), reading AS count", "[[3,0],[3,1],[2,2]]"},
+				{"reading AS count, COUNT(*)", "[[0,3],[1,3],[2,2]]"},
+			} {
+				t.Run(tc.columns, func(t *testing.T) {
+					query := "SELECT " + tc.columns + " FROM null_order_rows GROUP BY reading ORDER BY count ASC NULLS LAST LIMIT 3"
+					mysql := scoped.Engine == "mysql"
+					body := client.call(t, scoped.Name, "run_sql", document{"target": scoped.Name, "database": scoped.Database, "sql": query}, mysql)
+					if mysql {
+						checkJSON(t, body["rows"], tc.mysqlRows)
+					}
+				})
+			}
 			checkBoundaryAudit(t, client, "null_order_rows")
 		})
 	}
