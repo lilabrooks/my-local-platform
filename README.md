@@ -13,6 +13,8 @@ answer an AWS-specific question. A guarded, short-lived Terraform workflow
 handles that path. Every hourly resource is disabled by default and needs an
 explicit owner decision before creation. `relay`, a webhook delivery service,
 is the reference application across Compose, minikube, and live AWS.
+The [database MCP](#database-mcp) gives Model Context Protocol clients
+read-only access to approved database views.
 
 ## Table of contents
 
@@ -139,7 +141,8 @@ Full detail, including which profile costs what, is in the local runbook under
 | AWS APIs | floci for S3, SNS, SQS, SES, and related APIs | S3, SNS, SQS, ECR, optional SES, RDS, and EKS |
 | Streaming | Apache Kafka in KRaft mode | MSK Serverless with IAM for the live relay proof |
 | Messaging | RabbitMQ | Amazon MQ is outside the current Terraform scope |
-| Database | Postgres 18 | RDS for PostgreSQL, opt-in |
+| Platform database | Postgres 19 | RDS for PostgreSQL, opt-in |
+| Database MCP | Dedicated PostgreSQL, MySQL and MongoDB fixtures | [Private MySQL on EC2 pilot](services/db-mcp/pilot/README.md#private-mysql-result-november-28-2026) |
 | Kubernetes | dedicated `mlp` minikube profile | EKS, opt-in |
 | Deployment | ArgoCD app-of-apps | the same project boundaries with ECR image digests |
 | Telemetry | OpenTelemetry Collector, Prometheus, Tempo, Grafana, and optional Datadog export | OpenTelemetry Collector, Prometheus, Tempo, and Grafana |
@@ -183,14 +186,23 @@ export as SVG with a light background and update the image alongside it.
 
 ## Database MCP
 
-A local MCP client can query synthetic charging-station readings in PostgreSQL,
-MySQL and self-hosted MongoDB. Each database grants a dedicated identity read
-access to one view. The demo uses separate, loopback-only containers.
+A local client connects to the Go server over standard input and output.
+PostgreSQL, MySQL and self-hosted MongoDB each expose a `readings` view in
+a separate container bound to loopback. The server uses a reader login for
+each engine. The demo operator seeds the synthetic charging-station data
+with separate owner credentials.
 
-With Go and Docker Compose installed, run `make db-mcp-demo`. It builds the
-Go stdio server, checks the same counts across all three engines, and checks
-the reader grants directly. `make db-mcp-down` removes the demo data.
-See the [client configuration and application validation](services/db-mcp/README.md).
+With Go 1.27 and Docker Compose, run `make db-mcp-demo` from the repository
+root. It verifies that each reader counts 32 ready readings out of 64 and
+that each database denies writes and reads of the underlying records.
+Run `make db-mcp-down` to remove the fixture containers, volumes and
+generated logins.
+
+To try the MCP on its own, verify and extract the standalone starter,
+then run `make demo` from its root. [Starter download](services/db-mcp/README.md#download-the-standalone-starter)
+· [Team adoption guide](services/db-mcp/adoption.md)
+· [Client setup](services/db-mcp/README.md#connect-an-mcp-client)
+· [MCP architecture](services/db-mcp/architecture.md)
 
 ## Relay
 
