@@ -46,12 +46,16 @@ func datasetSamples(profile string) ([]fixtureSample, error) {
 	case "canonical":
 		return []fixtureSample{{"total", "", nil, 64}}, nil
 	case "expanded":
-		return []fixtureSample{
+		station := fixtureSample{"scale-07", " WHERE station='scale-07'", map[string]any{"station": "scale-07"}, 8192}
+		point := fixtureSample{"sequence 81", " WHERE sequence_no=81", map[string]any{"sequence_no": 81}, 1}
+		first := []fixtureSample{
 			{"total", "", nil, 131136},
 			{"appended", " WHERE state='scale'", map[string]any{"state": "scale"}, 131072},
-			{"scale-07", " WHERE station='scale-07'", map[string]any{"station": "scale-07"}, 8192},
-			{"sequence 81", " WHERE sequence_no=81", map[string]any{"sequence_no": 81}, 1},
-		}, nil
+			station, point,
+		}
+		station.label += " repeat"
+		point.label += " repeat"
+		return append(first, station, point), nil
 	default:
 		return nil, fmt.Errorf("select the canonical or expanded dataset explicitly")
 	}

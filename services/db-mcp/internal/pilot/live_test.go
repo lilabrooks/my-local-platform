@@ -98,10 +98,6 @@ func TestLivePilot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// In the expanded profile, repeat the same station and point reads once.
-	if dataset == "expanded" {
-		samples = append(samples, samples[len(samples)-2:]...)
-	}
 	expectedReads := 0
 	if phase == "hourly" {
 		expectedReads = 1 + len(samples)
