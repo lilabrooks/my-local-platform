@@ -283,8 +283,10 @@ password lookup. These timings describe this local run.
 
 The load baseline drives compiled MCP servers over stdio against the three
 synthetic databases to measure concurrent reads, a native connection quota and recovery.
-See the [reproduction instructions](baseline/README.md) and the
-[November 28 comparison](baseline/results/2026-11-28/README.md).
+The [post-fix comparison](baseline/results/2026-11-28-pooled/README.md) records
+connection reuse, `busy` responses, and MySQL cancellation on an executing
+read. The [original baseline](baseline/results/2026-11-28/README.md) and
+[reproduction instructions](baseline/README.md) remain available.
 
 ## Personal AWS pilot and adoption
 
