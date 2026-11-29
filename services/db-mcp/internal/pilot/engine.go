@@ -15,6 +15,11 @@ func ParseEngine(value string) (Engine, error) {
 	if value == "" {
 		return MySQL, nil
 	}
+	return explicitEngine(value)
+}
+
+// A paid pilot must name its engine even when the expected target is MySQL.
+func explicitEngine(value string) (Engine, error) {
 	engine := Engine(value)
 	if engine.Port() == 0 {
 		return "", errors.New("PILOT_ENGINE must be mysql, postgres or mongodb")

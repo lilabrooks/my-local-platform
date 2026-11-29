@@ -117,6 +117,16 @@ resource "aws_iam_role_policy" "router" {
     { Effect = "Allow", Action = ["lambda:InvokeFunction"], Resource = local.executor_arn }
   ]) })
 }
+locals {
+  router_environment = {
+    PILOT_ACCOUNT    = local.account
+    PILOT_ENGINE     = var.pilot_engine
+    READER_ROLE_ID   = aws_iam_role.caller["reader"].unique_id
+    OBSERVER_ROLE_ID = aws_iam_role.caller["observer"].unique_id
+    EXECUTOR_ARN     = var.hourly == null ? "" : local.executor_arn
+  }
+}
+
 resource "aws_lambda_function" "router" {
   function_name    = "${local.name}-router"
   role             = aws_iam_role.router.arn
@@ -127,15 +137,7 @@ resource "aws_lambda_function" "router" {
   handler          = "bootstrap"
   timeout          = 25
   memory_size      = 128
-  environment {
-    variables = {
-      PILOT_ACCOUNT    = local.account
-      PILOT_ENGINE     = var.pilot_engine
-      READER_ROLE_ID   = aws_iam_role.caller["reader"].unique_id
-      OBSERVER_ROLE_ID = aws_iam_role.caller["observer"].unique_id
-      EXECUTOR_ARN     = var.hourly == null ? "" : local.executor_arn
-    }
-  }
+  environment { variables = local.router_environment }
   depends_on = [aws_iam_role_policy.router]
 }
 resource "aws_lambda_function_url" "router" {
@@ -148,4 +150,8 @@ output "signed_url" {
 }
 output "caller_roles" {
   value = { for name, role in aws_iam_role.caller : name => role.arn }
+}
+output "pilot_engines" {
+  description = "Planned Lambda engine selections, available even while generated role IDs or the secret ARN are unknown."
+  value       = { router = local.router_environment.PILOT_ENGINE, executor = one(module.hourly[*].pilot_engine) }
 }

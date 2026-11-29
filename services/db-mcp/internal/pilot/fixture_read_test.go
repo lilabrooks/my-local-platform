@@ -45,6 +45,11 @@ func TestPilotEngineSelection(t *testing.T) {
 	if _, err := ParseEngine("other"); err == nil {
 		t.Fatal("accepted an unknown engine")
 	}
+	for _, name := range []string{"", "other"} {
+		if _, err := explicitEngine(name); err == nil {
+			t.Fatalf("live verifier accepted %q as its engine", name)
+		}
+	}
 }
 
 func TestPilotVerifierRequiresTheEngineCountShape(t *testing.T) {
