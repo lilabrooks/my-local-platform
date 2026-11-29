@@ -49,15 +49,15 @@ func TestSignedExecutorOutcomes(t *testing.T) {
 	t.Cleanup(tools.Close)
 	// The SQL double is keyed to this exact target. No physical database or
 	// CA is used. Every invocation still goes through the real pilot executor.
-	catalog, err := dbmcp.NewMySQLReader(pilot.TargetName, "fixture.invalid", 3306, file, password)
+	catalog, err := dbmcp.NewPilotReader("mysql", pilot.MySQL.Target(), "fixture.invalid", 3306, file, password)
 	if err != nil {
 		t.Fatal(err)
 	}
 	dbmcp.InstallSignedOutcomeFixture(t, tools, catalog.Targets[0])
 	var routerLog, executorLog bytes.Buffer
-	executor := pilot.Executor{Tools: tools, Account: account, ReaderRole: role, Host: "fixture.invalid", Port: 3306,
+	executor := pilot.Executor{Engine: pilot.MySQL, Tools: tools, Account: account, ReaderRole: role, Host: "fixture.invalid", Port: 3306,
 		CAFile: file, Audit: dbmcp.NewAuditSink(&executorLog), Password: func(context.Context) (string, error) { return password, nil }}
-	router, err := pilot.NewRouter(tools, account, role, "AROAFIXTUREOBSERVER", executor.Handle, &routerLog)
+	router, err := pilot.NewRouter(tools, pilot.MySQL, account, role, "AROAFIXTUREOBSERVER", executor.Handle, &routerLog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestSignedExecutorOutcomes(t *testing.T) {
 		if want == "refused" {
 			query = "SELECT station FROM excluded"
 		}
-		args := map[string]any{"target": pilot.TargetName, "database": "meter_demo", "sql": query, "params": []string{"fixture-bound-value"}}
+		args := map[string]any{"target": pilot.MySQL.Target(), "database": "meter_demo", "sql": query, "params": []string{"fixture-bound-value"}}
 		reply, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "run_sql", Arguments: args})
 		if err != nil || len(reply.Content) != 1 || reply.IsError != (want != "ok") {
 			t.Fatalf("%s: bad MCP result: %v", want, err)
@@ -159,7 +159,7 @@ func TestSignedExecutorOutcomes(t *testing.T) {
 			}
 			dec := json.NewDecoder(bytes.NewReader(line))
 			dec.DisallowUnknownFields()
-			if err := dec.Decode(&e); err != nil || e.Caller != caller || e.Operation != "run_sql" || e.Target != pilot.TargetName ||
+			if err := dec.Decode(&e); err != nil || e.Caller != caller || e.Operation != "run_sql" || e.Target != pilot.MySQL.Target() ||
 				receipts[e.ID] != e.Outcome || e.Outcome == "" || seen[e.ID] || e.Outcome != "ok" && e.Rows != nil {
 				t.Fatal("unmatched signed audit receipt")
 			}

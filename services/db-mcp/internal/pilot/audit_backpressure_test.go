@@ -38,7 +38,7 @@ func (w *stalledPilotAudit) expect(t *testing.T, requestID, operation string, wa
 	case line := <-w.lines:
 		var event auditEvent
 		if json.Unmarshal(line, &event) != nil || event.RequestID != requestID || event.Caller == "" || event.Operation != operation ||
-			event.Target != TargetName || event.Outcome != want.Outcome ||
+			event.Target != MySQL.Target() || event.Outcome != want.Outcome ||
 			event.AuditState != want.AuditState || event.AttemptedOutcome != want.AttemptedOutcome ||
 			bytes.Contains(line, []byte("SELECT")) || bytes.Contains(line, []byte("fixture value")) {
 			t.Fatalf("wrong audit metadata: %s", line)
@@ -66,7 +66,7 @@ func TestSignedRouterWithholdsResultsOnAuditFailure(t *testing.T) {
 		t.Run(attempted, func(t *testing.T) {
 			w, resume := newStalledPilotAudit(t)
 			var dispatches atomic.Int32
-			r, err := NewRouter(newTools(t), testAccount, testReader, testObserver, func(_ context.Context, call Invocation) (json.RawMessage, error) {
+			r, err := NewRouter(newTools(t), MySQL, testAccount, testReader, testObserver, func(_ context.Context, call Invocation) (json.RawMessage, error) {
 				dispatches.Add(1)
 				if attempted == "ok" {
 					return success(call.RequestID, map[string]any{"rows": []string{"fixture value"}}), nil
@@ -115,14 +115,14 @@ func TestSignedRouterWithholdsResultsOnAuditFailure(t *testing.T) {
 func TestSignedExecutorRefusesBeforeCredentialDuringAuditOutage(t *testing.T) {
 	w, resume := newStalledPilotAudit(t)
 	var lookups atomic.Int32
-	executor := Executor{Tools: newTools(t), Account: testAccount, ReaderRole: testReader, Host: "127.0.0.1",
+	executor := Executor{Engine: MySQL, Tools: newTools(t), Account: testAccount, ReaderRole: testReader, Host: "127.0.0.1",
 		Port: 3306, CAFile: "/fixture/no-connection-needed.pem", Audit: dbmcp.NewAuditSink(w),
 		Password: func(context.Context) (string, error) {
 			lookups.Add(1)
 			return "fixture", nil
 		}}
 	var routerAudit bytes.Buffer
-	r, err := NewRouter(executor.Tools, testAccount, testReader, testObserver, executor.Handle, &routerAudit)
+	r, err := NewRouter(executor.Tools, MySQL, testAccount, testReader, testObserver, executor.Handle, &routerAudit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestSignedExecutorRefusesBeforeCredentialDuringAuditOutage(t *testing.T) {
 
 func TestRouterAuditOutagePreservesUnauthenticatedDenial(t *testing.T) {
 	w, resume := newStalledPilotAudit(t)
-	r, err := NewRouter(newTools(t), testAccount, testReader, testObserver, nil, w)
+	r, err := NewRouter(newTools(t), MySQL, testAccount, testReader, testObserver, nil, w)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -48,7 +48,7 @@ func waitForPilotAudit(ctx context.Context, calls []auditEvent, hourly bool,
 		}
 		router[call.RequestID] = call
 		terms = append(terms, fmt.Sprintf("($.request_id = %q)", call.RequestID))
-		if call.Operation == "run_sql" && call.Outcome == "ok" {
+		if (call.Operation == "run_sql" || call.Operation == "mongo_count") && call.Outcome == "ok" {
 			executor[call.RequestID] = call
 		}
 	}
@@ -126,12 +126,16 @@ func TestCloudWatchPilotAudit(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		hourly bool
+		read   string
 	}{
-		{"identity", false},
-		{"hourly", true},
+		{"SQL identity", false, "run_sql"},
+		{"SQL hourly", true, "run_sql"},
+		{"MongoDB identity", false, "mongo_count"},
+		{"MongoDB hourly", true, "mongo_count"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			want := append([]auditEvent(nil), calls...)
+			want[2].Operation, want[5].Operation = tc.read, tc.read
 			if !tc.hourly {
 				want[2].Outcome = "unavailable"
 			}

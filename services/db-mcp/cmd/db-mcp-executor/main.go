@@ -27,8 +27,19 @@ func main() {
 	}
 	api := secretsmanager.NewFromConfig(cfg)
 	secret := os.Getenv("READER_SECRET_ARN")
-	e := pilot.Executor{Tools: tools, Account: os.Getenv("PILOT_ACCOUNT"), ReaderRole: os.Getenv("READER_ROLE_ID"),
-		Host: os.Getenv("MYSQL_HOST"), Port: 3306, CAFile: "/var/task/mysql-ca.pem", Audit: dbmcp.NewAuditSink(os.Stdout),
+	engine, err := pilot.ParseEngine(os.Getenv("PILOT_ENGINE"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	host := os.Getenv("DATABASE_HOST")
+	if host == "" && engine == pilot.MySQL {
+		host = os.Getenv("MYSQL_HOST")
+	}
+	if host == "" || secret == "" {
+		log.Fatal("configure the private database host and reader secret")
+	}
+	e := pilot.Executor{Tools: tools, Engine: engine, Account: os.Getenv("PILOT_ACCOUNT"), ReaderRole: os.Getenv("READER_ROLE_ID"),
+		Host: host, Port: engine.Port(), CAFile: "/var/task/" + string(engine) + "-ca.pem", Audit: dbmcp.NewAuditSink(os.Stdout),
 		Password: func(ctx context.Context) (string, error) {
 			out, err := api.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: &secret})
 			if err != nil || out.SecretString == nil || *out.SecretString == "" {
