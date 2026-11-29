@@ -366,6 +366,7 @@ MongoDB sort, group and distinct returned `unavailable` with no partial
 rows when the test reduced the server memory limits below the work needed.
 Keep disk use disabled for these reads.
 [Workload, plans, lock waits and raw measurements](validation/2026-11-29-application-impact.md)
+· [Larger warm comparison with scheduled application arrivals](https://github.com/lilabrooks/my-local-platform/pull/219)
 
 ### View grants and client sessions
 

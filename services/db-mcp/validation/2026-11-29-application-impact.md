@@ -33,6 +33,8 @@ waits and zero waiting microseconds in both conditions. All 240 application
 pairs completed. No round overran the next slot. Maximum start lag, including
 timer wake-up, was 1.059 ms. The slowest write in this run took 5.242 ms
 in a MySQL control block.
+The median application write rose by 0.186 ms on PostgreSQL, 0.337 ms
+on MySQL and 0.177 ms on MongoDB alongside the reader in this sample.
 
 The earlier capped run recorded a 10.339 ms MongoDB write in paired block 3.
 On the uncapped Linux CI runner, MySQL recorded a 31.944 ms write in that
@@ -74,6 +76,8 @@ The SQL probe timed two one-row application writes on the same connection.
 The first ran beside a 750 ms MCP read. The second started after two
 observations of the migration waiting on that reader. Each readback began
 after its update committed and returned the next counter value (21, then 22).
+The experiment did not time a separate application SELECT submitted while
+the migration was waiting.
 
 | Engine | Application write beside reader (ms) | Application write after migration queued (ms) | Readback after queued write (ms) | Native evidence during the queued write |
 |---|---:|---:|---:|---|
@@ -110,7 +114,7 @@ duration of a migration or application wait needs its own bound.
   on the `ALGORITHM=TEMPTABLE` view reported `Zero rows (Zero limit)`.
   The data query returned the expected ID. The fixture has no index
   on `bucket`. Testing index use for this NULL test or PostgreSQL's numeric
-  cast requires the relevant index on a representative schema.
+  cast required separate indexed probes, reported below.
 - MongoDB's point lookup on the view examined one index key and one document.
   Sort, group and distinct each examined 64 documents and zero index keys.
   Under the fixture's original 100 MiB settings they returned the expected
@@ -127,6 +131,53 @@ rows and zero impact objects or grants. Teardown removed the project's
 containers, network, volumes and six generated login files. The commands
 below produced these checks.
 [AWS deployment qualification](https://github.com/lilabrooks/my-local-platform/issues/196)
+
+### Indexed controls and disposition
+
+Two follow-up probes used native connections and separate 100,000-row
+synthetic tables on the same engine versions. The 64-row workload and
+its timings above retain their original inputs.
+
+**PostgreSQL.** The table held `watts bigint` equal to ten times `id`,
+with an index on `watts`. After `ANALYZE`, both the MCP's bound
+fractional cutoff and the same native fractional literal produced a scan
+with a filter. A bigint control produced an index condition.
+
+```sql
+PREPARE fractional(text) AS SELECT count(*) FROM t WHERE watts > $1::text::numeric;
+PREPARE integral(bigint) AS SELECT count(*) FROM t WHERE watts > $1::bigint;
+EXPLAIN (COSTS OFF) EXECUTE fractional('999990.5');
+EXPLAIN (COSTS OFF) SELECT count(*) FROM t WHERE watts > 999990.5;
+EXPLAIN (COSTS OFF) EXECUTE integral(999990);
+```
+
+Retain PostgreSQL's native fractional comparison semantics. A team that
+depends on an indexed fractional predicate should check the actual column
+type, bind and plan on its own schema before setting a latency budget.
+
+**MySQL.** With a covering `KEY b_id(bucket,id)` and every eighth bucket
+NULL, both statements returned IDs 8 and 16. The first plan read all
+100,000 index entries and sorted. The second read two entries in index order.
+
+```sql
+EXPLAIN ANALYZE FORMAT=TREE SELECT id FROM t
+  ORDER BY (bucket IS NULL) DESC, bucket, id LIMIT 2;
+EXPLAIN ANALYZE FORMAT=TREE SELECT id FROM t
+  ORDER BY bucket, id LIMIT 2;
+```
+
+There is also a correctness consequence when a projected alias shadows a
+nullable source column. In a bounded stdio query with `id AS reading`,
+`reading AS orig` and `ORDER BY reading ASC NULLS LAST LIMIT 10`,
+the old discriminator could use the source column and skip ID 8. The MCP
+maintainer owns the compiler correction and its row-order and plan regressions.
+[MySQL ordering follow-up][mysql-ordering]
+
+The [larger warm comparison](https://github.com/lilabrooks/my-local-platform/pull/219)
+times a different interval, from scheduled application arrival through readback.
+Use each workload's own application-only blocks as its controls.
+
+[mysql-ordering]: https://github.com/lilabrooks/my-local-platform/pull/223
 
 ## Workload and stop conditions
 
