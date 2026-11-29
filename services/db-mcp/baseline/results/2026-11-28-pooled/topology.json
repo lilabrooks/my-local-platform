@@ -1,8 +1,8 @@
 {
-  "fixture_revision": "8782d92bae3d12357e274d53a0573d475eff5375",
+  "fixture_revision": "bf13a32e02518847237182f2b68c259e3435154d",
   "seed_tree": "a4f386a48bb3fd7f8aaf8bf442d4257d2c891df1",
   "quota_fixture_sha256": "c01406dc560f9f866fd2ef129f760648456000001db74601d6c6230afda8b46e",
-  "harness_revision": "8782d92bae3d12357e274d53a0573d475eff5375",
+  "harness_revision": "bf13a32e02518847237182f2b68c259e3435154d",
   "harness_sources_clean": true,
   "comparison_policy": "pooled",
   "max_in_flight": 8,

@@ -10,12 +10,12 @@ revisions. [Workload and thresholds](../../README.md#workload-and-thresholds)
 ```sh
 bash services/db-mcp/baseline/compare.sh \
   686ac65964f599bcdcaa240f3abad927e1fc941b \
-  8782d92bae3d12357e274d53a0573d475eff5375 /tmp/db-mcp-pooled-comparison pooled
+  bf13a32e02518847237182f2b68c259e3435154d /tmp/db-mcp-pooled-comparison pooled
 ```
 
 The binaries came from Git archives. The clean comparison harness was
-`8782d92`. On November 28 in Toronto the samples started at 21:56:26 and
-21:57:06. Both used Go 1.27.4 on Darwin/arm64, four warmed processes per
+`bf13a32`. On November 28 in Toronto the samples started at 22:12:21 and
+22:13:01. Both used Go 1.27.4 on Darwin/arm64, four warmed processes per
 engine, the same 64-row seed, regular-file audit sinks and the same fixture
 images at two CPUs and 1 GiB each. A separate PostgreSQL reader with the
 same view grant kept the quota test independent of warm connections and
@@ -34,8 +34,8 @@ The other 12 workload attempts received `busy` before reaching a driver.
 | Engine | New connections in 15 sustained attempts, legacy → pooled | New connections in 13 shared attempts, legacy → pooled | Shared counts of 32, both revisions |
 |---|---:|---:|---:|
 | PostgreSQL | 15 → 0 | 13 → 6 | 13 |
-| MySQL | 16 → 1 | 13 → 6 | 13 |
-| MongoDB | 45 → 0 | 39 → 4 | 13 |
+| MySQL | 16 → 0 | 13 → 6 | 13 |
+| MongoDB | 45 → 4 | 39 → 5 | 13 |
 
 PostgreSQL counts established database sessions, MySQL counts server-wide
 connection attempts, and MongoDB counts all new sockets. The counters can
@@ -50,12 +50,12 @@ The independent PostgreSQL login confirmed native `53300`. The nine MCP
 quota attempts all returned `unavailable` on the legacy binary and `busy`
 on the pooled binary. Both quota cohorts began with the holder as the only
 session for that role. All 18 non-quota quiet calls per revision succeeded.
-The highest quiet p95 was
-17.482 ms / 10.369 ms. The slowest error reply was 6.100 ms / 5.935 ms. The
-slowest successful recovery call was 12.699 ms / 5.627 ms. Recovery timing
+The highest quiet p95 was 19.166 ms / 8.995 ms. The slowest error reply was
+6.199 ms / 7.593 ms. The slowest successful recovery call was 9.840 ms /
+5.144 ms. Recovery timing
 starts inside the first ordinary call after the workload and quota release.
 
-Audit growth across cohorts and recovery was 28,121 / 30,755 bytes. Per-engine
+Audit growth across cohorts and recovery was 28,115 / 30,749 bytes. Per-engine
 CPU and lifetime peak RSS are in the raw reports. This single fixed-order
 pair on one host does not establish a general latency improvement.
 
@@ -63,19 +63,19 @@ pair on one host does not establish a general latency improvement.
 
 The native guard first observed an executing statement, canceled it, and
 polled at 100 ms. It observed MySQL finish by 15.005 s on the legacy binary
-and 5 ms on the pooled binary. The PostgreSQL observations were 103 ms and
-102 ms. The separate 5 ms stdio probe completed its ordinary MySQL read
+and 9 ms on the pooled binary. The PostgreSQL observer recorded 103 ms
+on both revisions. The separate 5 ms stdio probe completed its ordinary MySQL read
 before the timer on both revisions. [Legacy SQL guard](baseline-sql-cancellation.json)
 · [Pooled SQL guard](comparison-sql-cancellation.json)
 
 The local `make db-mcp-demo` also held the disposable MySQL base table from
 an owner connection while three catalog-approved reads ran through the
 compiled stdio server. Canceling two observed reads returned both SDK calls
-in 15 µs. The observer found both gone by 14.201 ms after client return,
+in 41 µs. The observer found both gone by 12.693 ms after client return,
 polling at 10 ms. The third read returned 32. A separate client deadline
-left zero observed reads by 16.908 ms after return. With the single control
+left zero observed reads by 13.576 ms after return. With the single control
 connection occupied, the canceled read retained its slot and completed on
-the native fallback after 15.006 s. A subsequent ordinary count succeeded.
+the native fallback after 14.990 s. A subsequent ordinary count succeeded.
 
 Two distinct MySQL request IDs used the same native session. Rotation of a
 disposable reader's credential retired it, failed closed on an invalid

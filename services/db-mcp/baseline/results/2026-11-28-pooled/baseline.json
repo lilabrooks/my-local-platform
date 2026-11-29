@@ -1,6 +1,6 @@
 {
   "revision": "686ac65964f599bcdcaa240f3abad927e1fc941b",
-  "started_utc": "2026-11-29T02:56:26Z",
+  "started_utc": "2026-11-29T03:12:21Z",
   "go": "go1.27.4",
   "host": "darwin/arm64",
   "engines": [
@@ -21,14 +21,14 @@
           "outcomes": {
             "ok": 9
           },
-          "success_p50_ms": 11.047,
-          "success_p95_ms": 12.557,
+          "success_p50_ms": 9.979,
+          "success_p95_ms": 11.661,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 1
           },
-          "quiet_success_p95_ms": 9.854,
-          "recovery_ms": 4.894,
+          "quiet_success_p95_ms": 9.574,
+          "recovery_ms": 5.903,
           "recovery_outcome": "ok",
           "connections": {
             "start": 0,
@@ -36,7 +36,7 @@
             "in_workload_samples": 2,
             "native_connection_counter_delta": 9
           },
-          "audit_bytes": 1902
+          "audit_bytes": 1904
         },
         {
           "first_attempts": 15,
@@ -52,22 +52,22 @@
           "outcomes": {
             "ok": 15
           },
-          "success_p50_ms": 6.322,
-          "success_p95_ms": 11.768,
+          "success_p50_ms": 8.496,
+          "success_p95_ms": 13.66,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 3
           },
-          "quiet_success_p95_ms": 10.332,
-          "recovery_ms": 5.09,
+          "quiet_success_p95_ms": 10.641,
+          "recovery_ms": 9.84,
           "recovery_outcome": "ok",
           "connections": {
             "start": 0,
-            "in_workload_sampled_peak": 0,
-            "in_workload_samples": 52,
+            "in_workload_sampled_peak": 2,
+            "in_workload_samples": 53,
             "native_connection_counter_delta": 15
           },
-          "audit_bytes": 3041
+          "audit_bytes": 3043
         },
         {
           "first_attempts": 13,
@@ -83,22 +83,22 @@
           "outcomes": {
             "ok": 13
           },
-          "success_p50_ms": 15.703,
-          "success_p95_ms": 17.288,
+          "success_p50_ms": 18.551,
+          "success_p95_ms": 20.231,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 1
           },
-          "quiet_success_p95_ms": 12.567,
-          "recovery_ms": 12.699,
+          "quiet_success_p95_ms": 19.166,
+          "recovery_ms": 7.997,
           "recovery_outcome": "ok",
           "connections": {
             "start": 0,
-            "in_workload_sampled_peak": 7,
+            "in_workload_sampled_peak": 5,
             "in_workload_samples": 2,
             "native_connection_counter_delta": 13
           },
-          "audit_bytes": 2674
+          "audit_bytes": 2673
         },
         {
           "first_attempts": 5,
@@ -114,22 +114,22 @@
           "outcomes": {
             "ok": 5
           },
-          "success_p50_ms": 10.716,
-          "success_p95_ms": 11.738,
+          "success_p50_ms": 7.414,
+          "success_p95_ms": 7.984,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 1
           },
-          "quiet_success_p95_ms": 10.506,
-          "recovery_ms": 11.817,
+          "quiet_success_p95_ms": 7.395,
+          "recovery_ms": 6.121,
           "recovery_outcome": "ok",
           "connections": {
             "start": 0,
-            "in_workload_sampled_peak": 5,
-            "in_workload_samples": 2,
+            "in_workload_sampled_peak": 0,
+            "in_workload_samples": 1,
             "native_connection_counter_delta": 5
           },
-          "audit_bytes": 1146
+          "audit_bytes": 1140
         },
         {
           "first_attempts": 5,
@@ -147,12 +147,12 @@
           },
           "success_p50_ms": null,
           "success_p95_ms": null,
-          "error_max_ms": 6.1,
+          "error_max_ms": 6.199,
           "quiet_outcomes": {
             "unavailable": 1
           },
           "quiet_success_p95_ms": null,
-          "recovery_ms": 4.908,
+          "recovery_ms": 5.78,
           "recovery_outcome": "ok",
           "connections": {
             "start": 1,
@@ -165,7 +165,7 @@
       ],
       "ordinary_cancellation": {
         "client_outcome": "sdk_canceled",
-        "call_elapsed_ms": 5.139,
+        "call_elapsed_ms": 5.472,
         "cancel_timer_fired": true,
         "sampled_active_after_client_return": [
           0,
@@ -173,16 +173,16 @@
           0
         ],
         "actual_sample_ms_after_client_return": [
-          1.117,
-          102.334,
-          1003.175
+          2.278,
+          123.034,
+          1003.881
         ],
         "audit_outcome": "canceled",
         "returned_id_matched": false
       },
       "correlated_replies": 60,
-      "child_cpu_ms": 173,
-      "largest_child_peak_rss_kib": 26000
+      "child_cpu_ms": 209,
+      "largest_child_peak_rss_kib": 25952
     },
     {
       "engine": "mysql",
@@ -201,14 +201,14 @@
           "outcomes": {
             "ok": 9
           },
-          "success_p50_ms": 7.831,
-          "success_p95_ms": 8.094,
+          "success_p50_ms": 6.023,
+          "success_p95_ms": 6.232,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 1
           },
-          "quiet_success_p95_ms": 7.312,
-          "recovery_ms": 2.817,
+          "quiet_success_p95_ms": 5.739,
+          "recovery_ms": 2.706,
           "recovery_outcome": "ok",
           "connections": {
             "start": 0,
@@ -232,19 +232,19 @@
           "outcomes": {
             "ok": 15
           },
-          "success_p50_ms": 4.59,
-          "success_p95_ms": 7.922,
+          "success_p50_ms": 3.815,
+          "success_p95_ms": 4.936,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 3
           },
-          "quiet_success_p95_ms": 4.674,
-          "recovery_ms": 3.526,
+          "quiet_success_p95_ms": 4.318,
+          "recovery_ms": 3.195,
           "recovery_outcome": "ok",
           "connections": {
             "start": 0,
-            "in_workload_sampled_peak": 2,
-            "in_workload_samples": 51,
+            "in_workload_sampled_peak": 1,
+            "in_workload_samples": 52,
             "native_connection_counter_delta": 16
           },
           "audit_bytes": 2992
@@ -263,22 +263,22 @@
           "outcomes": {
             "ok": 13
           },
-          "success_p50_ms": 10.818,
-          "success_p95_ms": 26.355,
+          "success_p50_ms": 13.337,
+          "success_p95_ms": 26.832,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 1
           },
-          "quiet_success_p95_ms": 11.342,
-          "recovery_ms": 3.415,
+          "quiet_success_p95_ms": 13.229,
+          "recovery_ms": 2.536,
           "recovery_outcome": "ok",
           "connections": {
             "start": 0,
-            "in_workload_sampled_peak": 9,
+            "in_workload_sampled_peak": 13,
             "in_workload_samples": 2,
             "native_connection_counter_delta": 13
           },
-          "audit_bytes": 2623
+          "audit_bytes": 2631
         },
         {
           "first_attempts": 5,
@@ -294,27 +294,27 @@
           "outcomes": {
             "ok": 5
           },
-          "success_p50_ms": 11.878,
-          "success_p95_ms": 12.2,
+          "success_p50_ms": 3.853,
+          "success_p95_ms": 4.174,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 1
           },
-          "quiet_success_p95_ms": 10.992,
-          "recovery_ms": 3.429,
+          "quiet_success_p95_ms": 3.489,
+          "recovery_ms": 2.913,
           "recovery_outcome": "ok",
           "connections": {
             "start": 0,
             "in_workload_sampled_peak": 5,
-            "in_workload_samples": 2,
+            "in_workload_samples": 1,
             "native_connection_counter_delta": 5
           },
-          "audit_bytes": 1127
+          "audit_bytes": 1122
         }
       ],
       "ordinary_cancellation": {
         "client_outcome": "ok",
-        "call_elapsed_ms": 2.986,
+        "call_elapsed_ms": 3.432,
         "cancel_timer_fired": false,
         "sampled_active_after_client_return": [
           0,
@@ -322,16 +322,16 @@
           0
         ],
         "actual_sample_ms_after_client_return": [
-          0.615,
-          102.449,
-          1004.123
+          0.617,
+          102.903,
+          1003.721
         ],
         "audit_outcome": "ok",
         "returned_id_matched": true
       },
       "correlated_replies": 50,
-      "child_cpu_ms": 133,
-      "largest_child_peak_rss_kib": 24512
+      "child_cpu_ms": 123,
+      "largest_child_peak_rss_kib": 25056
     },
     {
       "engine": "mongodb",
@@ -350,22 +350,22 @@
           "outcomes": {
             "ok": 9
           },
-          "success_p50_ms": 10.019,
-          "success_p95_ms": 10.648,
+          "success_p50_ms": 9.818,
+          "success_p95_ms": 11.411,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 1
           },
-          "quiet_success_p95_ms": 8.567,
-          "recovery_ms": 5.618,
+          "quiet_success_p95_ms": 7.396,
+          "recovery_ms": 5.496,
           "recovery_outcome": "ok",
           "connections": {
             "start": 3,
             "in_workload_sampled_peak": 12,
-            "in_workload_samples": 1,
+            "in_workload_samples": 2,
             "native_connection_counter_delta": 27
           },
-          "audit_bytes": 1910
+          "audit_bytes": 1911
         },
         {
           "first_attempts": 15,
@@ -381,22 +381,22 @@
           "outcomes": {
             "ok": 15
           },
-          "success_p50_ms": 9.644,
-          "success_p95_ms": 11.575,
+          "success_p50_ms": 7.512,
+          "success_p95_ms": 9.967,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 3
           },
-          "quiet_success_p95_ms": 10.446,
-          "recovery_ms": 9.293,
+          "quiet_success_p95_ms": 9.892,
+          "recovery_ms": 5.279,
           "recovery_outcome": "ok",
           "connections": {
             "start": 3,
             "in_workload_sampled_peak": 9,
-            "in_workload_samples": 48,
+            "in_workload_samples": 49,
             "native_connection_counter_delta": 45
           },
-          "audit_bytes": 3058
+          "audit_bytes": 3056
         },
         {
           "first_attempts": 13,
@@ -412,14 +412,14 @@
           "outcomes": {
             "ok": 13
           },
-          "success_p50_ms": 21.086,
-          "success_p95_ms": 22.089,
+          "success_p50_ms": 13.744,
+          "success_p95_ms": 15.016,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 1
           },
-          "quiet_success_p95_ms": 17.482,
-          "recovery_ms": 8.324,
+          "quiet_success_p95_ms": 12.621,
+          "recovery_ms": 5.234,
           "recovery_outcome": "ok",
           "connections": {
             "start": 3,
@@ -443,44 +443,44 @@
           "outcomes": {
             "ok": 5
           },
-          "success_p50_ms": 11.495,
-          "success_p95_ms": 11.575,
+          "success_p50_ms": 7.159,
+          "success_p95_ms": 7.355,
           "error_max_ms": null,
           "quiet_outcomes": {
             "ok": 1
           },
-          "quiet_success_p95_ms": 11.473,
-          "recovery_ms": 6.33,
+          "quiet_success_p95_ms": 6.255,
+          "recovery_ms": 4.172,
           "recovery_outcome": "ok",
           "connections": {
             "start": 3,
-            "in_workload_sampled_peak": 3,
+            "in_workload_sampled_peak": 9,
             "in_workload_samples": 1,
             "native_connection_counter_delta": 15
           },
-          "audit_bytes": 1151
+          "audit_bytes": 1146
         }
       ],
       "ordinary_cancellation": {
-        "client_outcome": "sdk_canceled",
-        "call_elapsed_ms": 5.089,
-        "cancel_timer_fired": true,
+        "client_outcome": "ok",
+        "call_elapsed_ms": 4.796,
+        "cancel_timer_fired": false,
         "sampled_active_after_client_return": [
           0,
           0,
           0
         ],
         "actual_sample_ms_after_client_return": [
-          0.722,
-          102.19,
-          1003.653
+          0.546,
+          101.912,
+          1001.7
         ],
         "audit_outcome": "ok",
-        "returned_id_matched": false
+        "returned_id_matched": true
       },
       "correlated_replies": 50,
-      "child_cpu_ms": 332,
-      "largest_child_peak_rss_kib": 25760
+      "child_cpu_ms": 239,
+      "largest_child_peak_rss_kib": 26576
     }
   ]
 }
