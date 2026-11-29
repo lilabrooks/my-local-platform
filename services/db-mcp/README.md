@@ -348,6 +348,16 @@ connection reuse, `busy` responses, and MySQL cancellation on an executing
 read. The [original baseline](baseline/results/2026-11-28/README.md) and
 [reproduction instructions](baseline/README.md) remain available.
 
+### Impact on a database-sharing application
+
+On the 64-row local fixtures, an independent application committed and read
+back every update with and without concurrent MCP reads. The largest p95
+change was on MongoDB, where application writes went from 0.948 to 2.723 ms.
+A deliberately held 750 ms SQL read blocked a schema migration on both
+PostgreSQL and MySQL. Coordinate migrations with long-running reads and
+measure the application's own latency budget on the intended deployment.
+[Workload, plans, lock waits and raw measurements](validation/2026-11-29-application-impact.md)
+
 ### View grants and client sessions
 
 On November 29, 2026 (UTC), the compiled stdio server at `8e2050a` ran on
