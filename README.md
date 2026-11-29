@@ -200,6 +200,7 @@ generated logins.
 
 To try the MCP on its own, verify and extract the standalone starter,
 then run `make demo` from its root. [Starter download](services/db-mcp/README.md#download-the-standalone-starter)
+· [Team adoption guide](services/db-mcp/adoption.md)
 · [Client setup](services/db-mcp/README.md#connect-an-mcp-client)
 · [MCP architecture](services/db-mcp/architecture.md)
 

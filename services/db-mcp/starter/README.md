@@ -66,6 +66,7 @@ Keep the directory layout, `LICENSE`, the credential ignore rules and
 `SOURCE_COMMIT` when importing the project into your team's repository.
 `SOURCE_COMMIT` records the full upstream revision supplied by the packager.
 Compare it with the release tag's commit or the selected run's full SHA.
+Use `services/db-mcp/adoption.md` to connect your first private database.
 The service README at `services/db-mcp/README.md`
 describes the native grants, client configuration and scope of the AWS pilot.
 Its platform-wide Make targets run in the upstream checkout. This starter's

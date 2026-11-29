@@ -103,4 +103,5 @@ and private network paths. The three-engine demo runs locally. The live AWS
 database evidence covers one private EC2-hosted MySQL target. PostgreSQL,
 self-hosted MongoDB, Aurora MySQL and Amazon DocumentDB on AWS each need
 qualification against the team's own endpoint, grants and workload.
+[Connect a first private target](adoption.md) ·
 [Team adoption testing guide](validation/team-adoption-testing.md)

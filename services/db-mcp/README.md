@@ -76,8 +76,10 @@ builds the MCP, queries all three engines and checks fixture cleanup.
 
 ## Run the showcase
 
-Teams importing the module and fixtures into their own repository can use
-the [standalone build, test and teardown commands](validation/team-adoption-testing.md#establish-the-candidate-and-the-stopping-conditions).
+To run the MCP in your own repository and connect a private database, start
+with the [team adoption guide](adoption.md). Its
+[standalone build, test and teardown commands](validation/team-adoption-testing.md#establish-the-candidate-and-the-stopping-conditions)
+also work from a four-path source export.
 
 From the my-local-platform repository root on macOS or Linux, use Go 1.27 and Docker with
 Compose. The first run downloads the pinned database images and Go modules.
