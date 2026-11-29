@@ -56,6 +56,15 @@ func TestDemoDataBoundaries(t *testing.T) {
 			f.checkReads(t, combined, []int{2}, "ok")
 			f.revoke(t)
 			f.checkReads(t, combined, nil, "denied")
+
+			// A new server must see the same withdrawal on its first database login.
+			fresh := boundaryClient(t, []*Target{f.target}, "boundary_rows")
+			if f.target.Engine == "mongodb" {
+				f.call(t, fresh, "mongo_count", document{"collection": "boundary_rows"}, "denied")
+			} else {
+				f.call(t, fresh, "run_sql", document{"sql": "SELECT COUNT(*) FROM boundary_rows"}, "denied")
+			}
+			checkBoundaryAudit(t, fresh, "boundary_rows")
 		})
 	}
 	checkBoundaryAudit(t, combined, "boundary_rows")

@@ -42,6 +42,7 @@ func newTools(t *testing.T) *dbmcp.Tools {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(tools.Close)
 	return tools
 }
 
@@ -232,6 +233,21 @@ func TestSignedDiscovery(t *testing.T) {
 		if role == testReader && len(targets) != 1 || role == testObserver && len(targets) != 0 {
 			t.Fatal(targets)
 		}
+	}
+}
+
+func TestSignedReaderReceivesBusy(t *testing.T) {
+	var log bytes.Buffer
+	r, err := NewRouter(newTools(t), testAccount, testReader, testObserver, func(_ context.Context, c Invocation) (json.RawMessage, error) {
+		return failure(c.RequestID, "busy", "The database reader is at capacity. Retry later."), nil
+	}, &log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := toolCall(t, signedHarness(t, r)(testReader), "run_sql", countArgs, "busy")
+	var audit auditEvent
+	if err := json.Unmarshal(log.Bytes(), &audit); err != nil || audit.Outcome != "busy" || audit.RequestID != result["request_id"] {
+		t.Fatal("signed busy receipt mismatch", err)
 	}
 }
 

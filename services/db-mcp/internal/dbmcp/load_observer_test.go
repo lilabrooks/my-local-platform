@@ -23,6 +23,7 @@ import (
 
 type baselineObserver struct {
 	engine string
+	reader string
 	db     *sql.DB
 	mongo  *mongo.Client
 }
@@ -38,7 +39,7 @@ func baselineUser(t *testing.T) string {
 
 func newBaselineObserver(t *testing.T, ctx context.Context, target *Target) *baselineObserver {
 	t.Helper()
-	o := &baselineObserver{engine: target.Engine}
+	o := &baselineObserver{engine: target.Engine, reader: target.Username}
 	owner := *target
 	if owner.Engine == "mongodb" {
 		owner.Username, owner.AuthDatabase = "fixture_admin", "admin"
@@ -99,9 +100,9 @@ func (o *baselineObserver) count(ctx context.Context, active bool) (int, error) 
 		}
 		return docs[0].Total, nil
 	}
-	query := "SELECT count(*) FROM pg_stat_activity WHERE usename='meter_reader'"
+	query := "SELECT count(*) FROM pg_stat_activity WHERE usename=$1"
 	if o.engine == "mysql" {
-		query = "SELECT count(*) FROM information_schema.processlist WHERE user='meter_reader'"
+		query = "SELECT count(*) FROM information_schema.processlist WHERE user=?"
 		if active {
 			query += " AND command='Query'"
 		}
@@ -109,7 +110,7 @@ func (o *baselineObserver) count(ctx context.Context, active bool) (int, error) 
 		query += " AND state='active'"
 	}
 	var n int
-	err := o.db.QueryRowContext(ctx, query).Scan(&n)
+	err := o.db.QueryRowContext(ctx, query, o.reader).Scan(&n)
 	return n, err
 }
 
@@ -204,11 +205,14 @@ func (o *baselineObserver) sample(ctx context.Context, begin <-chan struct{}) fu
 // One idle synthetic login holds its single slot. All other cohorts use the default.
 func (o *baselineObserver) holdQuota(t *testing.T, ctx context.Context, target *Target) func() {
 	t.Helper()
+	if target.Username != "meter_quota_reader" {
+		t.Fatal("expected the dedicated disposable quota reader")
+	}
 	var original int
-	if err := o.db.QueryRowContext(ctx, "SELECT rolconnlimit FROM pg_roles WHERE rolname='meter_reader'").Scan(&original); err != nil || original != -1 {
+	if err := o.db.QueryRowContext(ctx, "SELECT rolconnlimit FROM pg_roles WHERE rolname='meter_quota_reader'").Scan(&original); err != nil || original != -1 {
 		t.Fatalf("expected default fixture quota, got %d (%v)", original, err)
 	}
-	if _, err := o.db.ExecContext(ctx, "ALTER ROLE meter_reader CONNECTION LIMIT 1"); err != nil {
+	if _, err := o.db.ExecContext(ctx, "ALTER ROLE meter_quota_reader CONNECTION LIMIT 1"); err != nil {
 		t.Fatal(err)
 	}
 	var reader *sql.DB
@@ -222,7 +226,7 @@ func (o *baselineObserver) holdQuota(t *testing.T, ctx context.Context, target *
 		}
 		c, stop := context.WithTimeout(context.Background(), 3*time.Second)
 		defer stop()
-		if _, err := o.db.ExecContext(c, "ALTER ROLE meter_reader CONNECTION LIMIT -1"); err != nil {
+		if _, err := o.db.ExecContext(c, "ALTER ROLE meter_quota_reader CONNECTION LIMIT -1"); err != nil {
 			t.Errorf("restore fixture role: %v", err)
 		}
 	})

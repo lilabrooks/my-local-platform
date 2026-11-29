@@ -12,9 +12,14 @@ The script needs Go, Docker Compose, jq and shasum. The loopback fixture ports
 bash services/db-mcp/baseline/compare.sh 686ac65 13b39b8 /tmp/db-mcp-first-comparison
 ```
 
-The second revision supplies the Compose file, seed, catalog and reader
-credentials for both binaries. The harness comes from the invoking checkout.
-It records the pinned image digests and seed tree, sets each fixture to two
+For the post-fix comparison pass `pooled` as the fourth argument. The
+historical binary uses the legacy quota outcome. The script checks for clean
+service and harness sources and records the exact harness commit before the
+run. The second revision supplies the Compose file, seed, catalog and reader
+credentials for both binaries. A dedicated PostgreSQL quota login has the
+same view grant and a separate target in each client catalog. The health
+probe and warmed data pools keep their ordinary login throughout.
+The script records the pinned image digests and seed tree, sets each fixture to two
 CPUs and 1 GiB and runs the historical binary first. Each revision uses four
 fresh stdio processes per engine, warmed with one successful count each.
 Stderr goes directly to regular files throughout both runs. The script
@@ -27,8 +32,8 @@ Choose the limits before looking at the timings. For this fixture, an ordinary
 read should return 32, a caller should receive an overload or quota response
 within one second, and the first quiet read after pressure ends should
 succeed within one second. The quiet client's successful p95 target is one
-second under the normal workload. These are local comparison targets. A future
-per-process admission setting and target pool size belong to #189.
+second under the normal workload. The pooled comparison uses eight process slots and four per target.
+Both binaries receive the same schedule and audit sink.
 
 | Cohort | Offered work per engine and revision |
 |---|---|
@@ -36,7 +41,7 @@ per-process admission setting and target pool size belong to #189.
 | Sustained | Twelve counts from one process, one every 100 ms. |
 | Shared | Twelve simultaneous counts split evenly across three processes using the same reader. |
 | Retry | Four counts. Each can retry once after 100 ms on `busy`, `timeout` or `unavailable`. |
-| Native quota | PostgreSQL only. One idle fixture login occupies the reader's sole slot. Four counts use the same retry policy. An independent login checks native SQLSTATE `53300`. |
+| Native quota | PostgreSQL only. One idle fixture login occupies the quota role's sole slot. Four counts use the same retry policy. An independent login checks native SQLSTATE `53300`. |
 
 A fourth, quiet process submits a count at the start of each cohort and two
 more during the sustained cohort. Once the work finishes and any quota has
@@ -57,9 +62,11 @@ stdio cohorts. Its observer polls at 100 ms and its database timer is 15 s.
 ## Reading the evidence
 
 - `logical` includes the quiet client. `offered` counts attempts including
-  retries. `completed_replies` counts tool replies, including errors.
-  `confirmed_db_reads` is a lower bound on admissions, counting verified
-  results. Neither revision exposes an exact admission counter.
+  retries. `first_attempts` and `retries` split these counts.
+  `completed_replies` includes errors. `confirmed_db_reads` counts verified
+  results and gives a lower bound on legacy admissions. The pooled executor
+  records whether each call acquired a driver slot. `admitted_to_driver`
+  counts these receipts, including attempts refused later by a native quota.
   `public_refused_or_busy` counts those two specific codes. A native quota
   rejection can surface under another code. The recovery call is reported
   separately. Latency percentiles use nearest rank among successful attempts.
@@ -69,7 +76,8 @@ stdio cohorts. Its observer polls at 100 ms and its database timer is 15 s.
   after that sample and 20 ms between later samples. The peak includes only
   observations completed inside the workload window. A null peak means no
   sample completed in that window. Every peak is a lower bound. PostgreSQL and
-  MySQL count sessions for the reader, including the fixture health probes.
+  MySQL count sessions for the reader, including applicable fixture health probes.
+  The PostgreSQL quota cohort samples only its dedicated role.
   MongoDB reports all connections, including driver monitoring sockets and
   the observer. Compare MongoDB's peak with its own starting count.
 - Before and after each cohort the observer also reads PostgreSQL's database
@@ -86,7 +94,11 @@ stdio cohorts. Its observer polls at 100 ms and its database timer is 15 s.
   lifetime high-water mark among them. These figures exclude the client,
   fixture databases and separate cancellation process. Open descriptors were
   not sampled. Per-cohort audit bytes include the recovery call.
-- One ordered sample on a shared machine measures this topology. Reuse the
-  pinned inputs and schedule after #189 and #190. Shared-service capacity,
+- The comparison fails on a wrong count, missing receipt, unexpected
+  quota classification or retry count, or a missed one-second error,
+  quiet-success p95 or recovery target. Ordinary quiet calls must succeed.
+  Recovery measures the duration of the subsequent successful call after
+  pressure and the quota are released.
+- One ordered sample on a shared machine measures this topology. Shared-service capacity,
   attribution across environments and effects on a separate application
   require their own evidence.

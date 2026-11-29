@@ -129,7 +129,8 @@ permission denial on the configured reader returns `denied`. Recognized database
 type and grouping errors return `invalid_query`. Deadline errors return
 `timeout`, including PostgreSQL's server-side query cancellation signal.
 A client cancellation is recorded as
-`canceled`. Other database errors return `unavailable`. Driver messages can
+`canceled`. A local admission refusal or a recognized native connection quota
+returns `busy`. Other database errors return `unavailable`. Driver messages can
 contain query values, so the server supplies its own messages.
 
 The server applies a 50-row limit and a 32 KiB compact UTF-8 limit to its
@@ -150,6 +151,52 @@ MongoDB accepts `auth_database` and an optional `replica_set`. Configuring
 a replica set defaults to secondary reads. Set `read_preference` to
 `primary` or `secondaryPreferred` only when that placement is intended.
 The demonstration exercises a standalone MongoDB server.
+
+### Connection reuse and cancellation
+
+Each stdio server and each warm signed executor admits up to eight database
+calls, with up to four data connections per target (per MongoDB server).
+Set `DB_MCP_MAX_IN_FLIGHT` and `DB_MCP_POOL_SIZE` at process startup. Both
+accept 1–32. The pool size must fit the process limit and defaults to the
+smaller of four and that limit. Overflow returns `busy` immediately. On a
+database request the audit field `db_admitted` says whether it acquired a
+reader slot. An admitted request can still encounter a native connection quota.
+Every stdio process or Lambda execution environment has its own budget.
+
+Each target's pool expires after five minutes. Each new admission checks the
+current reader credential and configured CA. Expiry or a change to either
+retires the pool. If a read is active, it can finish on the old connection
+and new reads can receive `busy` until the pool drains. An unreadable
+credential or CA fails closed and retires the old pool. An idle
+data socket can retire after one minute. A MongoDB client also opens
+monitoring sockets for each member. Stdio drains admitted reads on shutdown.
+Lambda can stop its execution environment before a shutdown callback runs.
+
+The signed router checks the caller's entitlement and the executor fetches
+the reader secret on each database call. Database login and privilege changes
+follow the engine's session rules. PostgreSQL `NOLOGIN` blocks fresh logins.
+An established reader keeps its session. MySQL applies table and column grant
+changes on the next request and database-wide changes on database reselection.
+A five-minute pool lifetime bounds new admissions to that generation. A read
+already admitted can finish later. Use grants scoped to the approved objects.
+For immediate withdrawal, remove every effective grant and have the database
+operator terminate the affected reader sessions across all processes. Verify
+the denial through both a warm client and a fresh login.
+[PostgreSQL login roles](https://www.postgresql.org/docs/19/role-attributes.html)
+· [MySQL privilege changes](https://dev.mysql.com/doc/refman/26.10/en/privilege-changes.html)
+
+PostgreSQL sets `application_name` to `meter-mcp/<request ID>` inside the
+read-only transaction. MySQL puts that ID in a statement comment. A DBA can
+match either to the application receipt while the query runs. For MySQL,
+one additional control connection per target can interrupt a canceled read.
+It uses the same reader credential, checks the server UUID and the exact
+statement tag, and sends the interrupt while the data connection is pinned.
+The server discards that data connection before reuse. If control is
+unavailable, the read keeps its slot until the driver returns. The fixture's
+execution and lock-wait limits are 15 seconds. A client may receive its SDK
+cancellation before the server finishes. Qualify server identity, cancellation
+permissions and deadlines on each actual managed endpoint or proxy.
+[MySQL statement cancellation](https://dev.mysql.com/doc/refman/8.4/en/kill.html)
 
 ### When the audit destination stops reading
 
@@ -208,7 +255,9 @@ Both SQL engines rejected a zero-row update through the MCP transaction even
 with a fixture owner login. Each stopped a slow query on its 15-second server
 timer. Canceling a separate query returned promptly on both clients. The
 fixture observer saw the PostgreSQL statement disappear in about 0.1 seconds.
-The MySQL statement continued until about 15 seconds after cancellation.
+Before connection pooling, the MySQL statement continued until about 15 seconds
+after cancellation. The pooled implementation has a same-reader control path
+and a separate regression for an unavailable control connection.
 The PostgreSQL driver refused to fall back to plaintext when the fixture declined TLS.
 The MongoDB driver sent a server-side deadline for both aggregate and explain.
 An authenticated query over verified TLS to each actual deployment remains
@@ -247,8 +296,10 @@ password lookup. These timings describe this local run.
 
 The load baseline drives compiled MCP servers over stdio against the three
 synthetic databases to measure concurrent reads, a native connection quota and recovery.
-See the [reproduction instructions](baseline/README.md) and the
-[November 28 comparison](baseline/results/2026-11-28/README.md).
+The [post-fix comparison](baseline/results/2026-11-28-pooled/README.md) records
+connection reuse, `busy` responses, and MySQL cancellation on an executing
+read. The [original baseline](baseline/results/2026-11-28/README.md) and
+[reproduction instructions](baseline/README.md) remain available.
 
 ### View grants and client sessions
 
@@ -286,7 +337,9 @@ recorded the reader's statement in its table slow log with
 `long_query_time=0`. MongoDB profiling at level 1 with a filter on aggregates
 against the fixture view retained the pipeline and the request ID in its
 command comment. The test restored the settings. Teardown removed the
-containers and volumes that held the fixture diagnostics.
+containers and volumes that held the fixture diagnostics. PostgreSQL role
+defaults and MySQL's global `long_query_time` default take effect at login.
+Use a fresh reader session when checking a change to those defaults.
 
 The fixture permits its synthetic datasets in one Go SDK client session.
 That client received the approved labels verbatim with the notice

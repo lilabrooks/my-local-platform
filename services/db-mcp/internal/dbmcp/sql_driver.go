@@ -82,45 +82,57 @@ func openSQL(t *Target, rid string) (*sql.DB, error) {
 	return sql.OpenDB(connector), nil
 }
 
-func readSQL(ctx context.Context, t *Target, rid string, stmt statement, explain bool) (document, error) {
-	db, err := openSQL(t, rid)
+func (p *readPools) readSQL(ctx context.Context, t *Target, record *auditRecord, stmt statement, explain bool) (document, error) {
+	h, release, err := p.acquire(t, record)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = db.Close() }()
-	conn, err := db.Conn(ctx)
+	defer release()
+	conn, err := h.data.Conn(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
 	if t.Engine == "mysql" {
-		_, err = conn.ExecContext(ctx, "SET SESSION max_execution_time = "+strconv.FormatInt(queryTimeout.Milliseconds(), 10))
-		if err != nil {
-			return nil, err
-		}
+		return h.readMySQL(ctx, conn, record.ID, stmt, explain)
+	}
+	return readTransaction(ctx, ctx, conn, t.Engine, record.ID, stmt, explain)
+}
+
+// caller may cancel while MySQL is waiting for the control connection. The
+// data driver keeps its pinned socket until the statement returns.
+func readTransaction(ctx, caller context.Context, conn *sql.Conn, engine, rid string, stmt statement, explain bool) (document, error) {
+	if err := caller.Err(); err != nil {
+		return nil, err
 	}
 	tx, err := conn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if t.Engine == "postgres" {
-		_, err = tx.ExecContext(ctx, "SET LOCAL statement_timeout = "+strconv.FormatInt(queryTimeout.Milliseconds(), 10))
+	if engine == "postgres" {
+		_, err = tx.ExecContext(ctx, "SELECT set_config('application_name', $1, true), set_config('statement_timeout', $2, true)", "meter-mcp/"+rid, strconv.FormatInt(queryTimeout.Milliseconds(), 10))
 		if err != nil {
 			return nil, err
 		}
 	} else if stmt.mysqlTypeQuery != "" {
+		if err := caller.Err(); err != nil {
+			return nil, err
+		}
 		if err = checkMySQLComparisons(ctx, tx, stmt); err != nil {
 			return nil, err
 		}
 	}
+	if err := caller.Err(); err != nil {
+		return nil, err
+	}
 	if explain {
 		prefix := "EXPLAIN FORMAT=JSON "
-		if t.Engine == "postgres" {
+		if engine == "postgres" {
 			prefix = "EXPLAIN (FORMAT JSON) "
 		}
 		var raw []byte
-		err = tx.QueryRowContext(ctx, prefix+stmt.text, stmt.args...).Scan(&raw)
+		err = tx.QueryRowContext(ctx, stmt.tag+prefix+stmt.text, stmt.args...).Scan(&raw)
 		var denied *mysql.MySQLError
 		if errors.As(err, &denied) && denied.Number == 1345 {
 			return nil, refusal("MySQL withheld the execution plan for this view.")
@@ -132,9 +144,9 @@ func readSQL(ctx context.Context, t *Target, rid string, stmt statement, explain
 		if err = json.Unmarshal(raw, &tree); err != nil {
 			return nil, err
 		}
-		return document{"operators": planNodes(tree, t.Engine)}, nil
+		return document{"operators": planNodes(tree, engine)}, nil
 	}
-	rows, err := tx.QueryContext(ctx, stmt.text, stmt.args...)
+	rows, err := tx.QueryContext(ctx, stmt.tag+stmt.text, stmt.args...)
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +185,7 @@ const nonScalar = "[non-scalar]"
 // Resolve only approved predicate columns, using the same reader, view and
 // transaction as the result query. No additional metadata grants are needed.
 func checkMySQLComparisons(ctx context.Context, tx *sql.Tx, stmt statement) error {
-	rows, err := tx.QueryContext(ctx, stmt.mysqlTypeQuery)
+	rows, err := tx.QueryContext(ctx, stmt.tag+stmt.mysqlTypeQuery)
 	if err != nil {
 		return err
 	}

@@ -42,11 +42,12 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("identify local process user: %w", err)
 	}
-	server, err := dbmcp.NewServer(catalog, caller.Username, os.Stderr)
+	tools, err := dbmcp.LoadTools()
 	if err != nil {
 		return err
 	}
-	return server.Run(ctx, &mcp.StdioTransport{})
+	defer tools.Close()
+	return tools.LocalServer(catalog, caller.Username, os.Stderr).Run(ctx, &mcp.StdioTransport{})
 }
 
 func main() {

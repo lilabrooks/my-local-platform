@@ -134,7 +134,7 @@ func TestDemoAuditCorrectionAfterNativeDenial(t *testing.T) {
 		}
 		return log.Write(line)
 	}))
-	const id = "fixture-denial"
+	id := fixtureRequestID("fixture-denial")
 	args := json.RawMessage(`{"target":"demo-mysql","database":"meter_demo","sql":"SELECT watts FROM meter_events"}`)
 	reply, err := tools.Execute(t.Context(), catalog, sink.Reserve(), "fixture-user", id, "run_sql", args)
 	if err != nil || !bytes.Equal(reply, AuditUnavailable(id)) {
