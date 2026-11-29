@@ -339,6 +339,14 @@ error, its successful follow-on read, and all seven public failure codes.
 These fixtures exercise how the application handles reported errors. Actual
 database health and deployment behavior require their own observations.
 
+### Larger local query comparison
+
+An indexed count and a broad count each returned a single integer on
+131,072 synthetic records. The broad counts scanned the entire data set
+on PostgreSQL, MySQL and MongoDB. The independent application's read
+and write timings varied by engine.
+[Workload, plans and results](scale/results/2026-11-29/README.md)
+
 ### Local multi-user baseline
 
 The load baseline drives compiled MCP servers over stdio against the three

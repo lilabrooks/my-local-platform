@@ -2,7 +2,7 @@
 
 This opt-in run asks how an indexed lookup and a broad count affect a native
 application sharing the database. Both MCP calls return a single integer.
-The normal demo and CI keep their existing small fixtures.
+[November 29 local results](results/2026-11-29/README.md)
 
 ## Reproduce
 

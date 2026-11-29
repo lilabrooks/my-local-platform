@@ -13,7 +13,7 @@ endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
 [[ $endpoint == unix://* && ${DOCKER_HOST:-unix://} == unix://* ]] || { echo "use a local Docker socket" >&2; exit 2; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/mlp-scale.XXXXXXXX")
 project="mlp-scale-$(basename "$work" | shasum -a 256 | cut -c1-12)"
-compose=(docker compose -p "$project" -f "$repo/local/docker-compose.db-mcp.yml" -f "$repo/services/db-mcp/scale/compose.yml")
+compose=(docker compose --env-file "$work/compose.env" -p "$project" -f "$repo/local/docker-compose.db-mcp.yml" -f "$repo/services/db-mcp/scale/compose.yml")
 started=false
 cleanup() {
   if [[ $started == true ]]; then
@@ -40,7 +40,9 @@ trap 'exit 143' TERM
 for login in pg-owner pg-reader my-owner my-reader mg-owner mg-reader; do
   key="METER_$(printf '%s' "$login" | tr '[:lower:]-' '[:upper:]_')"
   openssl rand -hex 24 >"$work/$login"
-  export "$key=$(cat "$work/$login")"
+  # Keep Compose interpolation credentials out of the Go and MCP environments.
+  unset "$key"
+  printf '%s=%s\n' "$key" "$(cat "$work/$login")" >>"$work/compose.env"
 done
 CGO_ENABLED=0 go -C "$repo/services/db-mcp" build -trimpath -o "$work/mlp-db-mcp" ./cmd/mlp-db-mcp
 started=true
