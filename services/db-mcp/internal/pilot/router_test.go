@@ -263,4 +263,10 @@ func TestExecutorRejectsBeforeSecret(t *testing.T) {
 	if _, err := e.Handle(t.Context(), request); err == nil || accessed {
 		t.Fatal("invalid target reached secret retrieval")
 	}
+	// Keep the approved query and target valid while exceeding the byte cap.
+	padded := countArgs[:len(countArgs)-1] + strings.Repeat(" ", dbmcp.ArgumentLimit+1-len(countArgs)) + "}"
+	request.Arguments = json.RawMessage(padded)
+	if _, err := e.Handle(t.Context(), request); err == nil || accessed {
+		t.Fatal("oversized arguments reached secret retrieval")
+	}
 }

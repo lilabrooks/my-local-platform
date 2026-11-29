@@ -47,15 +47,16 @@ type signedClient struct {
 	endpoint, region string
 	credentials      aws.CredentialsProvider
 	http             *http.Client
-	signer           *v4.Signer
+	signer           v4.HTTPSigner
 }
 
 func (c *signedClient) call(ctx context.Context, name string, args json.RawMessage) (json.RawMessage, error) {
 	if len(args) == 0 {
 		args = json.RawMessage("{}")
 	}
-	if len(args) > 64*1024 {
-		return nil, errors.New("tool arguments exceed 64 KiB")
+	if len(args) > dbmcp.ArgumentLimit {
+		// This local receipt precedes credential retrieval and has no router ID.
+		return json.Marshal(map[string]any{"ok": false, "code": "refused", "message": dbmcp.OversizedArguments.Error()})
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint+toolPath+name, bytes.NewReader(args))
 	if err != nil {

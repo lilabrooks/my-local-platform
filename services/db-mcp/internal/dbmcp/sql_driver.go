@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5"
@@ -159,7 +160,7 @@ func readTransaction(ctx, caller context.Context, conn *sql.Conn, engine, rid st
 	if err != nil {
 		return nil, err
 	}
-	result := make([]any, 0)
+	result := newRowPrefix()
 	for rows.Next() {
 		values := make([]any, len(columns))
 		dest := make([]any, len(columns))
@@ -169,18 +170,25 @@ func readTransaction(ctx, caller context.Context, conn *sql.Conn, engine, rid st
 		if err = rows.Scan(dest...); err != nil {
 			return nil, err
 		}
-		for i, v := range values {
-			values[i] = sqlScalar(v, types[i].DatabaseTypeName())
+		if result.truncated {
+			continue
 		}
-		result = append(result, values)
+		for i, v := range values {
+			kind := types[i].DatabaseTypeName()
+			if stamp, ok := v.(time.Time); ok && engine == "mysql" && stamp.IsZero() {
+				// With parseTime the MySQL driver maps an all-zero date to Go's zero time.
+				values[i] = valueMarker{"ambiguous_date"}
+			} else {
+				values[i] = sqlScalar(v, kind)
+			}
+		}
+		result.add(values)
 	}
 	if err = rows.Err(); err != nil {
 		return nil, err
 	}
-	return document{"columns": columns, "rows": result}, nil
+	return document{"columns": columns, "rows": result.rows, "truncated": result.truncated}, nil
 }
-
-const nonScalar = "[non-scalar]"
 
 // Resolve only approved predicate columns, using the same reader, view and
 // transaction as the result query. No additional metadata grants are needed.
@@ -247,6 +255,13 @@ func sqlScalar(value any, dbType string) any {
 		default:
 			return nonScalar
 		}
+		raw = bytes.TrimSpace(raw)
+		if len(raw) == 0 || raw[0] == '{' || raw[0] == '[' {
+			return nonScalar
+		}
+		if !utf8.Valid(raw) || !json.Valid(raw) {
+			return valueMarker{"invalid_text"}
+		}
 		var parsed any
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.UseNumber()
@@ -274,14 +289,16 @@ func sqlScalar(value any, dbType string) any {
 			return isoTimestamp(v, true)
 		}
 	case []byte:
-		return string(v)
+		return textScalar(string(v))
+	case string:
+		return textScalar(v)
 	case float64:
 		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return nil
+			return valueMarker{"non_finite"}
 		}
 	case float32:
 		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
-			return nil
+			return valueMarker{"non_finite"}
 		}
 	}
 	return value

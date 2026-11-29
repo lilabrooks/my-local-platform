@@ -163,8 +163,8 @@ func decodeArguments(raw json.RawMessage, shape *jsonschema.Resolved) (arguments
 	if len(raw) == 0 {
 		raw = json.RawMessage("{}")
 	}
-	if len(raw) > 64*1024 {
-		return a, refusal("Tool arguments exceed 64 KiB.")
+	if len(raw) > ArgumentLimit {
+		return a, OversizedArguments
 	}
 	var generic any
 	if err := json.Unmarshal(raw, &generic); err != nil || shape.Validate(generic) != nil {
@@ -332,6 +332,10 @@ func (app *application) dispatch(ctx context.Context, name string, a arguments, 
 func fit(doc document, cap int) ([]byte, int, error) {
 	rows, hasRows := doc["rows"].([]any)
 	if !hasRows {
+		budget := ByteLimit
+		if exceedsJSONBudget(doc, &budget) {
+			return nil, 0, refusal("Response metadata exceeds the byte limit.")
+		}
 		encoded, err := json.Marshal(doc)
 		if len(encoded) > ByteLimit {
 			return nil, 0, refusal("Response metadata exceeds the byte limit.")
@@ -339,6 +343,7 @@ func fit(doc document, cap int) ([]byte, int, error) {
 		return encoded, 0, err
 	}
 	kept := []json.RawMessage{}
+	alreadyTruncated, _ := doc["truncated"].(bool)
 	limit := min(len(rows), RowLimit, max(0, cap))
 	size := 2
 	for _, row := range rows[:limit] {
@@ -356,7 +361,7 @@ func fit(doc document, cap int) ([]byte, int, error) {
 		kept = append(kept, encoded)
 	}
 	for {
-		doc["rows"], doc["row_count"], doc["truncated"] = kept, len(kept), len(kept) < len(rows)
+		doc["rows"], doc["row_count"], doc["truncated"] = kept, len(kept), alreadyTruncated || len(kept) < len(rows)
 		encoded, err := json.Marshal(doc)
 		if err != nil || len(encoded) <= ByteLimit {
 			return encoded, len(kept), err

@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	RowLimit     = 50
-	ByteLimit    = 32 * 1024
-	queryTimeout = 15 * time.Second
+	RowLimit      = 50
+	ByteLimit     = 32 * 1024
+	ArgumentLimit = 64 * 1024
+	queryTimeout  = 15 * time.Second
 )
 
 var (
@@ -27,6 +28,8 @@ var (
 )
 
 type refusal string
+
+const OversizedArguments = refusal("Tool arguments exceed 64 KiB.")
 
 func (r refusal) Error() string { return string(r) }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"encoding/json"
 	"errors"
 	"io"
 	"strings"
@@ -21,7 +22,10 @@ const (
 
 // Each ordinary SELECT takes the next reply. The real sql.Rows and production
 // transaction still open, scan each row, check Rows.Err and roll back.
-type sqlReply struct{ queryErr, afterRow error }
+type sqlReply struct {
+	queryErr, afterRow error
+	rows               *outcomeRows
+}
 
 type outcomeConnector struct {
 	connectErr error
@@ -79,6 +83,9 @@ func (c *outcomeConn) QueryContext(_ context.Context, query string, _ []driver.N
 	if reply.queryErr != nil {
 		return nil, reply.queryErr
 	}
+	if reply.rows != nil {
+		return reply.rows, nil
+	}
 	value := controlValue
 	if reply.afterRow != nil {
 		value = storedMarker
@@ -89,12 +96,18 @@ func (c *outcomeConn) QueryContext(_ context.Context, query string, _ []driver.N
 type outcomeRows struct {
 	columns  []string
 	row      []driver.Value
+	dbType   string
 	afterRow error
 }
 
-func (r *outcomeRows) Columns() []string                   { return r.columns }
-func (*outcomeRows) Close() error                          { return nil }
-func (*outcomeRows) ColumnTypeDatabaseTypeName(int) string { return "VARCHAR" }
+func (r *outcomeRows) Columns() []string { return r.columns }
+func (*outcomeRows) Close() error        { return nil }
+func (r *outcomeRows) ColumnTypeDatabaseTypeName(int) string {
+	if r.dbType != "" {
+		return r.dbType
+	}
+	return "VARCHAR"
+}
 func (r *outcomeRows) Next(v []driver.Value) error {
 	if r.row != nil {
 		copy(v, r.row)
@@ -105,6 +118,35 @@ func (r *outcomeRows) Next(v []driver.Value) error {
 		return r.afterRow
 	}
 	return io.EOF
+}
+
+// Both drivers can return a zero Go time for a DATE. Preserve each engine's
+// public representation through database/sql and the real transaction reader.
+func TestDriverZeroDate(t *testing.T) {
+	for _, tc := range []struct{ engine, want string }{
+		{"mysql", `[[{"unavailable_value":"ambiguous_date"}]]`},
+		{"postgres", `[["0001-01-01"]]`},
+	} {
+		t.Run(tc.engine, func(t *testing.T) {
+			date := &outcomeRows{columns: []string{"d"}, dbType: "DATE", row: []driver.Value{time.Time{}}}
+			db := sql.OpenDB(&outcomeConnector{replies: []sqlReply{{rows: date}}})
+			defer func() { _ = db.Close() }()
+			conn, err := db.Conn(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close() }()
+			stmt := statement{text: "SELECT d FROM readings"}
+			doc, err := readTransaction(t.Context(), t.Context(), conn, tc.engine, "00000000000000000000000000000001", stmt, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := json.Marshal(doc["rows"])
+			if err != nil || string(body) != tc.want {
+				t.Fatalf("got %s (%v), want %s", body, err, tc.want)
+			}
+		})
+	}
 }
 
 func installOutcomePool(t *testing.T, tools *Tools, target *Target, pool *pooledTarget) {

@@ -15,7 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func run() error {
+func run(frameLimit int) error {
 	catalogPath := flag.String("catalog", "", "operator-owned TOML catalog")
 	awsURL := flag.String("aws-url", "", "IAM-authenticated Lambda function URL")
 	flag.Parse()
@@ -24,6 +24,7 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	transport := &mcp.StdioTransport{MaxLineLength: frameLimit}
 	if *awsURL != "" {
 		if os.Getenv("MLP_USE_REAL_AWS") != "1" {
 			return fmt.Errorf("the signed pilot requires MLP_USE_REAL_AWS=1")
@@ -32,7 +33,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		return server.Run(ctx, &mcp.StdioTransport{})
+		return server.Run(ctx, transport)
 	}
 	catalog, err := dbmcp.LoadCatalog(*catalogPath)
 	if err != nil {
@@ -47,13 +48,13 @@ func run() error {
 		return err
 	}
 	defer tools.Close()
-	return tools.LocalServer(catalog, caller.Username, os.Stderr).Run(ctx, &mcp.StdioTransport{})
+	return tools.LocalServer(catalog, caller.Username, os.Stderr).Run(ctx, transport)
 }
 
 func main() {
 	// Let the audit sink handle a disconnected stderr pipe as a write error.
 	signal.Ignore(syscall.SIGPIPE)
-	if err := run(); err != nil {
+	if err := run(mcp.DefaultMaxLineLength); err != nil {
 		// A final diagnostic uses the same descriptor and may also block.
 		time.AfterFunc(dbmcp.AuditWriteTimeout, func() { os.Exit(1) })
 		fmt.Fprintln(os.Stderr, err)
