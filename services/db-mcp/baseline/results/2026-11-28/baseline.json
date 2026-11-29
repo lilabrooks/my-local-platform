@@ -1,0 +1,447 @@
+{
+  "revision": "686ac65964f599bcdcaa240f3abad927e1fc941b",
+  "started_utc": "2026-11-29T01:33:02Z",
+  "go": "go1.27.4",
+  "host": "darwin/arm64",
+  "engines": [
+    {
+      "engine": "postgres",
+      "cohorts": [
+        {
+          "quiet_calls_overlapping_another_client_attempt": 1,
+          "cohort": "burst",
+          "logical": 9,
+          "offered": 9,
+          "completed_replies": 9,
+          "confirmed_db_reads": 9,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 9
+          },
+          "success_p50_ms": 11.266,
+          "success_p95_ms": 11.948,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 1
+          },
+          "quiet_success_p95_ms": 11.389,
+          "recovery_ms": 9.091,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 0,
+            "in_workload_sampled_peak": 9,
+            "in_workload_samples": 2,
+            "native_connection_counter_delta": 9
+          },
+          "audit_bytes": 1904
+        },
+        {
+          "quiet_calls_overlapping_another_client_attempt": 3,
+          "cohort": "sustained",
+          "logical": 15,
+          "offered": 15,
+          "completed_replies": 15,
+          "confirmed_db_reads": 15,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 15
+          },
+          "success_p50_ms": 12.178,
+          "success_p95_ms": 14.846,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 3
+          },
+          "quiet_success_p95_ms": 14.846,
+          "recovery_ms": 5.734,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 0,
+            "in_workload_sampled_peak": 0,
+            "in_workload_samples": 51,
+            "native_connection_counter_delta": 15
+          },
+          "audit_bytes": 3051
+        },
+        {
+          "quiet_calls_overlapping_another_client_attempt": 1,
+          "cohort": "shared",
+          "logical": 13,
+          "offered": 13,
+          "completed_replies": 13,
+          "confirmed_db_reads": 13,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 13
+          },
+          "success_p50_ms": 13.448,
+          "success_p95_ms": 15.056,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 1
+          },
+          "quiet_success_p95_ms": 13.37,
+          "recovery_ms": 9.1,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 0,
+            "in_workload_sampled_peak": 13,
+            "in_workload_samples": 2,
+            "native_connection_counter_delta": 13
+          },
+          "audit_bytes": 2673
+        },
+        {
+          "quiet_calls_overlapping_another_client_attempt": 1,
+          "cohort": "retry",
+          "logical": 5,
+          "offered": 5,
+          "completed_replies": 5,
+          "confirmed_db_reads": 5,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 5
+          },
+          "success_p50_ms": 8.007,
+          "success_p95_ms": 9.389,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 1
+          },
+          "quiet_success_p95_ms": 7.639,
+          "recovery_ms": 6.675,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 0,
+            "in_workload_sampled_peak": 3,
+            "in_workload_samples": 2,
+            "native_connection_counter_delta": 5
+          },
+          "audit_bytes": 1140
+        },
+        {
+          "quiet_calls_overlapping_another_client_attempt": 1,
+          "cohort": "native_quota",
+          "logical": 5,
+          "offered": 9,
+          "completed_replies": 9,
+          "confirmed_db_reads": 0,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "unavailable": 9
+          },
+          "success_p50_ms": null,
+          "success_p95_ms": null,
+          "error_max_ms": 8.4,
+          "quiet_outcomes": {
+            "unavailable": 1
+          },
+          "quiet_success_p95_ms": null,
+          "recovery_ms": 5.527,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 1,
+            "in_workload_sampled_peak": 1,
+            "in_workload_samples": 6,
+            "native_connection_counter_delta": 0
+          },
+          "audit_bytes": 1900
+        }
+      ],
+      "ordinary_cancellation": {
+        "client_outcome": "sdk_canceled",
+        "call_elapsed_ms": 5.11,
+        "cancel_timer_fired": true,
+        "sampled_active_after_client_return": [
+          0,
+          0,
+          0
+        ],
+        "actual_sample_ms_after_client_return": [
+          1.623,
+          101.784,
+          1007.326
+        ],
+        "audit_outcome": "canceled",
+        "returned_id_matched": false
+      },
+      "correlated_replies": 60,
+      "child_cpu_ms": 239,
+      "largest_child_peak_rss_kib": 25888
+    },
+    {
+      "engine": "mysql",
+      "cohorts": [
+        {
+          "quiet_calls_overlapping_another_client_attempt": 1,
+          "cohort": "burst",
+          "logical": 9,
+          "offered": 9,
+          "completed_replies": 9,
+          "confirmed_db_reads": 9,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 9
+          },
+          "success_p50_ms": 6.428,
+          "success_p95_ms": 6.8,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 1
+          },
+          "quiet_success_p95_ms": 5.847,
+          "recovery_ms": 2.889,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 0,
+            "in_workload_sampled_peak": 5,
+            "in_workload_samples": 1,
+            "native_connection_counter_delta": 9
+          },
+          "audit_bytes": 1870
+        },
+        {
+          "quiet_calls_overlapping_another_client_attempt": 3,
+          "cohort": "sustained",
+          "logical": 15,
+          "offered": 15,
+          "completed_replies": 15,
+          "confirmed_db_reads": 15,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 15
+          },
+          "success_p50_ms": 4.001,
+          "success_p95_ms": 8.124,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 3
+          },
+          "quiet_success_p95_ms": 5.463,
+          "recovery_ms": 4.439,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 0,
+            "in_workload_sampled_peak": 2,
+            "in_workload_samples": 52,
+            "native_connection_counter_delta": 16
+          },
+          "audit_bytes": 2992
+        },
+        {
+          "quiet_calls_overlapping_another_client_attempt": 1,
+          "cohort": "shared",
+          "logical": 13,
+          "offered": 13,
+          "completed_replies": 13,
+          "confirmed_db_reads": 13,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 13
+          },
+          "success_p50_ms": 10.229,
+          "success_p95_ms": 34.022,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 1
+          },
+          "quiet_success_p95_ms": 10.061,
+          "recovery_ms": 6.291,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 0,
+            "in_workload_sampled_peak": 12,
+            "in_workload_samples": 3,
+            "native_connection_counter_delta": 13
+          },
+          "audit_bytes": 2620
+        },
+        {
+          "quiet_calls_overlapping_another_client_attempt": 1,
+          "cohort": "retry",
+          "logical": 5,
+          "offered": 5,
+          "completed_replies": 5,
+          "confirmed_db_reads": 5,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 5
+          },
+          "success_p50_ms": 4.846,
+          "success_p95_ms": 5.342,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 1
+          },
+          "quiet_success_p95_ms": 4.846,
+          "recovery_ms": 2.603,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 0,
+            "in_workload_sampled_peak": 5,
+            "in_workload_samples": 1,
+            "native_connection_counter_delta": 5
+          },
+          "audit_bytes": 1122
+        }
+      ],
+      "ordinary_cancellation": {
+        "client_outcome": "ok",
+        "call_elapsed_ms": 3.609,
+        "cancel_timer_fired": false,
+        "sampled_active_after_client_return": [
+          0,
+          0,
+          0
+        ],
+        "actual_sample_ms_after_client_return": [
+          0.334,
+          101.725,
+          1003.365
+        ],
+        "audit_outcome": "ok",
+        "returned_id_matched": true
+      },
+      "correlated_replies": 50,
+      "child_cpu_ms": 113,
+      "largest_child_peak_rss_kib": 24592
+    },
+    {
+      "engine": "mongodb",
+      "cohorts": [
+        {
+          "quiet_calls_overlapping_another_client_attempt": 1,
+          "cohort": "burst",
+          "logical": 9,
+          "offered": 9,
+          "completed_replies": 9,
+          "confirmed_db_reads": 9,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 9
+          },
+          "success_p50_ms": 10.36,
+          "success_p95_ms": 11.613,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 1
+          },
+          "quiet_success_p95_ms": 8.755,
+          "recovery_ms": 9.562,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 3,
+            "in_workload_sampled_peak": 11,
+            "in_workload_samples": 1,
+            "native_connection_counter_delta": 27
+          },
+          "audit_bytes": 1912
+        },
+        {
+          "quiet_calls_overlapping_another_client_attempt": 3,
+          "cohort": "sustained",
+          "logical": 15,
+          "offered": 15,
+          "completed_replies": 15,
+          "confirmed_db_reads": 15,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 15
+          },
+          "success_p50_ms": 10.338,
+          "success_p95_ms": 14.881,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 3
+          },
+          "quiet_success_p95_ms": 14.879,
+          "recovery_ms": 7.367,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 3,
+            "in_workload_sampled_peak": 9,
+            "in_workload_samples": 48,
+            "native_connection_counter_delta": 45
+          },
+          "audit_bytes": 3058
+        },
+        {
+          "quiet_calls_overlapping_another_client_attempt": 1,
+          "cohort": "shared",
+          "logical": 13,
+          "offered": 13,
+          "completed_replies": 13,
+          "confirmed_db_reads": 13,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 13
+          },
+          "success_p50_ms": 16.763,
+          "success_p95_ms": 18.465,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 1
+          },
+          "quiet_success_p95_ms": 16.64,
+          "recovery_ms": 5.381,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 3,
+            "in_workload_sampled_peak": 42,
+            "in_workload_samples": 2,
+            "native_connection_counter_delta": 39
+          },
+          "audit_bytes": 2687
+        },
+        {
+          "quiet_calls_overlapping_another_client_attempt": 1,
+          "cohort": "retry",
+          "logical": 5,
+          "offered": 5,
+          "completed_replies": 5,
+          "confirmed_db_reads": 5,
+          "public_refused_or_busy": 0,
+          "outcomes": {
+            "ok": 5
+          },
+          "success_p50_ms": 9.623,
+          "success_p95_ms": 9.652,
+          "error_max_ms": null,
+          "quiet_outcomes": {
+            "ok": 1
+          },
+          "quiet_success_p95_ms": 9.652,
+          "recovery_ms": 4.526,
+          "recovery_outcome": "ok",
+          "connections": {
+            "start": 3,
+            "in_workload_sampled_peak": 10,
+            "in_workload_samples": 1,
+            "native_connection_counter_delta": 15
+          },
+          "audit_bytes": 1146
+        }
+      ],
+      "ordinary_cancellation": {
+        "client_outcome": "sdk_canceled",
+        "call_elapsed_ms": 5.367,
+        "cancel_timer_fired": true,
+        "sampled_active_after_client_return": [
+          0,
+          0,
+          0
+        ],
+        "actual_sample_ms_after_client_return": [
+          0.809,
+          101.629,
+          1003.555
+        ],
+        "audit_outcome": "ok",
+        "returned_id_matched": false
+      },
+      "correlated_replies": 50,
+      "child_cpu_ms": 318,
+      "largest_child_peak_rss_kib": 25488
+    }
+  ]
+}

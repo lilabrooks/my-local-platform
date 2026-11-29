@@ -243,6 +243,13 @@ in 1.9 ms. The race tests also decoded the entire audit stream after partial
 writes and confirmed that a known outage prevented another executor call or
 password lookup. These timings describe this local run.
 
+### Local multi-user baseline
+
+The load baseline drives compiled MCP servers over stdio against the three
+synthetic databases to measure concurrent reads, a native connection quota and recovery.
+See the [reproduction instructions](baseline/README.md) and the
+[November 28 comparison](baseline/results/2026-11-28/README.md).
+
 ## Personal AWS pilot and adoption
 
 **Status, November 28, 2026.** The personal AWS identity check passed at

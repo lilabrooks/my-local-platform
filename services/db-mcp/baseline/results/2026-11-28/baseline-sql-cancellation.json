@@ -1,0 +1,10 @@
+[
+  {
+    "test": "TestDemoSQLTransactionGuards/demo-postgres",
+    "server_gone_after": "103ms"
+  },
+  {
+    "test": "TestDemoSQLTransactionGuards/demo-mysql",
+    "server_gone_after": "14.904s"
+  }
+]
