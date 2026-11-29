@@ -200,14 +200,17 @@
         <mxCell id="aws-my" value="" style="rounded=1;absoluteArcSize=1;arcSize=16;html=0;whiteSpace=wrap;container=1;collapsible=0;recursiveResize=0;fillColor=#FFFFFF;strokeColor=#8299B1;strokeWidth=1.4;" vertex="1" parent="vpc">
           <mxGeometry as="geometry" x="234" y="40" width="162" height="93" />
         </mxCell>
-        <mxCell id="aws-my-name" value="MySQL on EC2" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=1;fontColor=#172C3A;" vertex="1" parent="aws-my" connectable="0">
-          <mxGeometry as="geometry" x="14" y="15" width="134" height="21" />
+        <mxCell id="aws-my-name" value="Selected engine" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=1;fontColor=#172C3A;" vertex="1" parent="aws-my" connectable="0">
+          <mxGeometry as="geometry" x="14" y="5" width="140" height="21" />
+        </mxCell>
+        <mxCell id="aws-engine-host" value="on EC2" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=1;fontColor=#172C3A;" vertex="1" parent="aws-my" connectable="0">
+          <mxGeometry as="geometry" x="14" y="25" width="134" height="21" />
         </mxCell>
         <mxCell id="aws-my-detail-1" value="Approved view" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#344B58;" vertex="1" parent="aws-my" connectable="0">
-          <mxGeometry as="geometry" x="14" y="40" width="137" height="19" />
+          <mxGeometry as="geometry" x="14" y="49" width="137" height="19" />
         </mxCell>
         <mxCell id="aws-my-detail-2" value="Native reader login" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#344B58;" vertex="1" parent="aws-my" connectable="0">
-          <mxGeometry as="geometry" x="14" y="59" width="137" height="19" />
+          <mxGeometry as="geometry" x="14" y="68" width="137" height="19" />
         </mxCell>
         <mxCell id="logs" value="" style="rounded=1;absoluteArcSize=1;arcSize=16;html=0;whiteSpace=wrap;container=1;collapsible=0;recursiveResize=0;fillColor=#F6F0F8;strokeColor=#A591AE;strokeWidth=1.4;" vertex="1" parent="pilot">
           <mxGeometry as="geometry" x="219" y="292" width="230" height="66" />
@@ -224,7 +227,7 @@
         <mxCell id="secret-name" value="Secrets Manager" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=1;fontColor=#172C3A;" vertex="1" parent="secret" connectable="0">
           <mxGeometry as="geometry" x="14" y="11" width="202" height="21" />
         </mxCell>
-        <mxCell id="secret-detail-1" value="MySQL reader password" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#344B58;" vertex="1" parent="secret" connectable="0">
+        <mxCell id="secret-detail-1" value="Reader password" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#344B58;" vertex="1" parent="secret" connectable="0">
           <mxGeometry as="geometry" x="14" y="36" width="205" height="19" />
         </mxCell>
         <mxCell id="signed-request" value="SigV4" style="edgeStyle=none;orthogonalLoop=1;rounded=1;html=0;exitPerimeter=0;entryPerimeter=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#365479;strokeWidth=2;startArrow=none;endArrow=block;endFill=1;endSize=6;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#365479;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" parent="pilot" source="bridge" target="router">

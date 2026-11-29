@@ -40,7 +40,7 @@ GOWORK=off CGO_ENABLED=0 go -C services/db-mcp build -trimpath \
 ```
 
 1. **Dataset and database owners** choose which rows and fields may reach
-   the client and model. Publish those as a view. Give a dedicated reader
+   the client and model. Publish those as a view. Give a dedicated trial reader
    only `SELECT` on that view for PostgreSQL or MySQL, or `find` on the view
    for MongoDB. [Fixture grants](../../local/bootstrap/db-mcp)
 2. **The platform owner** provides private DNS, network access and TLS trust.
@@ -73,8 +73,11 @@ Call `whoami` and `list_targets` from the client. Count known rows with
 `run_sql` or `mongo_count` and compare with the owner's answer. Request
 an excluded base object and expect `refused`. With the native reader,
 verify the database denies a base-data read and a write on disposable
-staging data. Repeat the allowed read with an unrelated CA and verify it
-fails. Keep the request IDs.
+staging data. Start a fresh client for each TLS check. Repeat the allowed
+read with an unrelated CA. Then use the trusted CA and a hostname absent
+from the server certificate that resolves to the same reachable database.
+Both reads must fail. Restore the trusted hostname and CA and confirm the
+known count succeeds again. Keep the request IDs.
 [Client query examples](README.md#connect-an-mcp-client) ·
 [Private-target acceptance checks](validation/team-adoption-testing.md#qualify-one-private-target-end-to-end)
 
@@ -84,12 +87,30 @@ the rows. Compare application reads and writes with and without MCP traffic.
 Use the application's latency budget and the database owner's lock-wait
 and connection limits to decide how many readers to admit. [Workload and capacity checks](validation/team-adoption-testing.md#protect-the-shared-application-under-load)
 
+### Close the private trial
+
+Stop the trial MCP process to close its database sessions. Have the database
+owner revoke the trial reader's access to the approved view. Before removing
+its password file, open a fresh native session as that reader and verify the
+formerly allowed read is denied. Remove the trial's MCP server registration,
+catalog entry and dedicated password file. Retire any login, view or network
+exception created exclusively for the trial.
+
 ## 4. Add shared access when the team needs it
 
 The signed pilot runs a stdio bridge on the client, an IAM-authenticated
-Lambda router and a private database executor. One reader role counted 32 on
-one EC2-hosted MySQL target. The observer saw no targets and was denied the
-same query. [Personal AWS test](pilot/README.md#private-mysql-result-november-28-2026)
+Lambda router and a private executor. Each deployment selects one database
+using `PILOT_ENGINE`. In the signed local rehearsal, the reader counted 32
+ready readings out of 64 and the observer was denied on MySQL, PostgreSQL
+and self-hosted MongoDB.
+[Local signed results](https://github.com/lilabrooks/my-local-platform/blob/3ac4b960c0004fdd76064aae57b6cb8f39472fec/services/db-mcp/validation/2026-11-29-signed-pilot-engines.md)
+
+On November 28, 2026, the personal AWS pilot recorded that read and denial
+on private MySQL on EC2. As of November 29, fresh AWS receipts for all
+three engines on one reviewed commit were pending. Each engine gets its
+own deployment, audit and verified teardown.
+[November 28 MySQL result](pilot/README.md#private-mysql-result-november-28-2026)
+· [Three-engine pilot criteria](https://github.com/lilabrooks/my-local-platform/blob/3ac4b960c0004fdd76064aae57b6cb8f39472fec/services/db-mcp/pilot/README.md#three-engine-live-pilot)
 
 To extend that single-target pilot into a shared service, your team supplies
 the following in its own environment.
@@ -101,8 +122,8 @@ the following in its own environment.
 - Test two engineers with different grants. Revoke one and verify the
   other's access still works. Assign owners for monitoring, revocation
   and rollback. Retain the previous tested artifact and catalog.
-- Qualify each AWS engine and topology before enabling it. AWS-hosted
-  PostgreSQL, self-hosted MongoDB, Aurora MySQL and DocumentDB each need
-  their own live evidence. The catalog currently accepts non-production
+- Qualify each AWS engine and topology on the team's own endpoint before
+  enabling it. Aurora MySQL and DocumentDB each need separate compatibility
+  evidence. The catalog currently accepts non-production
   environment labels. [Topology checks](validation/team-adoption-testing.md#verify-the-selected-engine-and-hosting-topology)
   · [Revocation and response checks](validation/team-adoption-testing.md#prove-withdrawal-and-response-before-expanding-access)

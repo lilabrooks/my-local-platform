@@ -7,7 +7,7 @@ owner publishes a view containing the rows and fields they choose to share.
 The operator uses owner credentials to set up the demo and manage grants.
 MCP queries use a separate database login with read permission on the view.
 
-[![The local MCP reads approved database views. In the AWS pilot, a Lambda router checks the caller's IAM role before a private executor reads MySQL over TLS.](docs/architecture.svg)](docs/architecture.svg)
+[![The local MCP reads approved database views. In the AWS pilot, a Lambda router checks the caller's IAM role before a private executor reads the selected database on EC2 over TLS.](docs/architecture.svg)](docs/architecture.svg)
 
 [Editable draw.io diagram](docs/architecture.drawio)
 
@@ -40,15 +40,22 @@ program signs an HTTPS request to a Lambda function URL. AWS IAM
 authenticates the request. The router uses the verified role identity to
 decide whether that caller can use the requested target.
 
-In the personal AWS test, the reader role could see `pilot-mysql`. For its
-query, the router invoked a private Lambda executor. The executor checked
-the role and target, retrieved the reader password from AWS Secrets Manager
-and used the same query code to read from MySQL on EC2 over verified TLS.
+Each deployment runs one database on private EC2. `PILOT_ENGINE` selects
+MySQL (`mysql`), PostgreSQL (`postgres`) or self-hosted MongoDB (`mongodb`).
+The private Lambda executor checks the role and target, retrieves the reader
+password from Secrets Manager and queries the approved view over verified TLS.
+In the signed local rehearsal with test identities, the reader counted 32
+ready readings out of 64 on each engine. The router denied the observer on
+all three.
+[Local signed results](https://github.com/lilabrooks/my-local-platform/blob/3ac4b960c0004fdd76064aae57b6cb8f39472fec/services/db-mcp/validation/2026-11-29-signed-pilot-engines.md)
 
-The reader counted 32. The observer role saw an empty target list and got
-`denied` when it named `pilot-mysql` directly. That request stopped at the
-router. CloudWatch logs linked the allowed query across both functions by
-request ID. [Personal AWS test results](pilot/README.md#private-mysql-result-november-28-2026)
+On November 28, 2026, the reader counted 32 on `pilot-mysql` in the personal
+AWS account. The observer saw an empty target list and received `denied` when it
+named that target. CloudWatch linked the allowed query across both functions
+by request ID. On November 29, fresh AWS receipts from one reviewed commit
+were still pending for all three engines, including MySQL.
+[November 28 MySQL result](pilot/README.md#private-mysql-result-november-28-2026)
+· [Three-engine pilot criteria](https://github.com/lilabrooks/my-local-platform/blob/3ac4b960c0004fdd76064aae57b6cb8f39472fec/services/db-mcp/pilot/README.md#three-engine-live-pilot)
 
 ## Hardening and security checks
 
@@ -99,9 +106,9 @@ request ID. [Personal AWS test results](pilot/README.md#private-mysql-result-nov
 ## What teams qualify
 
 A team adopting the MCP supplies its own engineer identities, target grants
-and private network paths. The three-engine demo runs locally. The live AWS
-database evidence covers one private EC2-hosted MySQL target. PostgreSQL,
-self-hosted MongoDB, Aurora MySQL and Amazon DocumentDB on AWS each need
-qualification against the team's own endpoint, grants and workload.
+and private network paths. Use the [pilot runbook](pilot/README.md) for
+the current AWS results. Qualify the team's own endpoint, grants and workload
+for each engine. Aurora MySQL and Amazon DocumentDB require separate
+compatibility evidence.
 [Connect a first private target](adoption.md) ·
 [Team adoption testing guide](validation/team-adoption-testing.md)
