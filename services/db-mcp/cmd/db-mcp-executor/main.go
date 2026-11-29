@@ -37,6 +37,5 @@ func main() {
 			return *out.SecretString, nil
 		},
 	}
-	defer tools.Close()
 	lambda.Start(e.Handle)
 }

@@ -208,58 +208,74 @@ func TestDemoMySQLStdioCancellation(t *testing.T) {
 	}
 }
 
-func TestDemoMySQLUnavailableControl(t *testing.T) {
+func TestDemoMySQLCancellationSlot(t *testing.T) {
+	t.Run("normal_interrupt", func(t *testing.T) { checkMySQLCancellationSlot(t, false) })
+	t.Run("occupied_control", func(t *testing.T) { checkMySQLCancellationSlot(t, true) })
+}
+
+func checkMySQLCancellationSlot(t *testing.T, occupyControl bool) {
+	t.Helper()
 	target := demoCatalog(t).byName["demo-mysql"]
 	owner := mysqlOwner(t, target)
 	p := newReadPools(1, 1)
 	t.Cleanup(p.close)
-	h, release, err := p.acquire(target, &auditRecord{})
-	if err != nil {
-		t.Fatal(err)
+	if occupyControl {
+		h, release, err := p.acquire(target, &auditRecord{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		blocked, err := h.control.Conn(t.Context())
+		release()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = blocked.Close() }()
 	}
-	// Occupy the single configured control slot so cancellation must fall back.
-	blocked, err := h.control.Conn(t.Context())
-	release()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = blocked.Close() }()
 	unlock := holdFixtureTable(t, owner)
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	ended := make(chan error, 1)
-	stmt := statement{text: "SELECT COUNT(*) FROM readings"}
-	id := fixtureRequestID("fallback-check")
+	stmt := statement{text: "SELECT COUNT(*) FROM readings WHERE state=?", args: []any{"ready"}}
+	id := fixtureRequestID(t.Name())
 	go func() {
 		_, err := p.readSQL(ctx, target, &auditRecord{ID: id}, stmt, false)
 		ended <- err
 	}()
 	active := waitMySQLReads(t, owner, target.Username, 1, 3*time.Second)
 	if active[id] == 0 {
-		t.Fatal("expected pinned fallback read")
+		t.Fatal("expected the tagged read on the fixture server")
+	}
+	peer := &auditRecord{ID: fixtureRequestID("overlap")}
+	if _, err := p.readSQL(t.Context(), target, peer, stmt, false); !errors.Is(err, errBusy) {
+		t.Fatal("active read did not hold the only slot", err)
 	}
 	begin := time.Now()
 	stop()
-	time.Sleep(time.Second)
-	waitMySQLReads(t, owner, target.Username, 1, 500*time.Millisecond)
-	_, err = p.readSQL(t.Context(), target, &auditRecord{ID: fixtureRequestID("overlap")}, stmt, false)
-	if !errors.Is(err, errBusy) {
-		t.Fatal("residual server work lost its slot", err)
+	limit := time.Second
+	if occupyControl {
+		time.Sleep(time.Second)
+		waitMySQLReads(t, owner, target.Username, 1, 500*time.Millisecond)
+		if _, err := p.readSQL(t.Context(), target, peer, stmt, false); !errors.Is(err, errBusy) {
+			t.Fatal("residual server work lost its slot", err)
+		}
+		limit = queryTimeout + 2*time.Second
 	}
 	select {
-	case err = <-ended:
+	case err := <-ended:
 		if !errors.Is(err, context.Canceled) {
 			t.Fatal(err)
 		}
-	case <-time.After(queryTimeout + 2*time.Second):
-		t.Fatal("native fallback deadline missed")
+	case <-time.After(limit):
+		t.Fatal("canceled read remained admitted past its deadline")
 	}
 	waitMySQLReads(t, owner, target.Username, 0, time.Second)
-	t.Logf("control unavailable: active read retained its only slot, native fallback complete after %s", time.Since(begin).Round(time.Millisecond))
+	t.Logf("one-slot read finished after cancellation in %s", time.Since(begin).Round(time.Millisecond))
 	unlock()
-	out, err := p.readSQL(t.Context(), target, &auditRecord{ID: fixtureRequestID("after-fallback")}, stmt, false)
+	recovery, finish := context.WithTimeout(t.Context(), time.Second)
+	defer finish()
+	out, err := p.readSQL(recovery, target, &auditRecord{ID: fixtureRequestID("ordinary-recovery")}, stmt, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkJSON(t, out["rows"], "[[64]]")
+	checkJSON(t, out["rows"], "[[32]]")
 }

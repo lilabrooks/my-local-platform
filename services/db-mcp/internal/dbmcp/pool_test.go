@@ -2,6 +2,7 @@ package dbmcp
 
 import (
 	"errors"
+	"sync"
 	"testing"
 	"time"
 )
@@ -62,6 +63,43 @@ func TestReadPoolsAdmissionRotationAndShutdown(t *testing.T) {
 	case <-closed:
 	case <-time.After(time.Second):
 		t.Fatal("shutdown did not drain")
+	}
+}
+
+func TestReadPoolExpiryDrainsBeforeReplacement(t *testing.T) {
+	p := newReadPools(2, 2)
+	defer p.close()
+	target := *demoCatalog(t).byName["demo-postgres"]
+	target.passwordValue = "fixture-initial"
+	first, release, err := p.acquire(&target, &auditRecord{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish := sync.OnceFunc(release)
+	defer finish()
+	slot := p.targets[target.Name]
+	slot.mu.Lock()
+	slot.expiresAt = time.Now().Add(-time.Second)
+	slot.mu.Unlock()
+
+	peer := &auditRecord{}
+	_, releasePeer, err := p.acquire(&target, peer)
+	if err == nil {
+		releasePeer()
+		t.Fatal("opened a second generation while the expired pool was active")
+	}
+	if !errors.Is(err, errBusy) || peer.DBAdmitted == nil || *peer.DBAdmitted {
+		t.Fatalf("expiry should refuse admission with busy, got %v", err)
+	}
+	finish()
+	record := &auditRecord{}
+	fresh, releaseFresh, err := p.acquire(&target, record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer releaseFresh()
+	if fresh == first || record.DBAdmitted == nil || !*record.DBAdmitted {
+		t.Fatal("expected admission to a new pool after the last reader finished")
 	}
 }
 

@@ -64,8 +64,11 @@ pair on one host does not establish a general latency improvement.
 The native guard first observed an executing statement, canceled it, and
 polled at 100 ms. It observed MySQL finish by 15.005 s on the legacy binary
 and 9 ms on the pooled binary. The PostgreSQL observer recorded 103 ms
-on both revisions. The separate 5 ms stdio probe completed its ordinary MySQL read
-before the timer on both revisions. [Legacy SQL guard](baseline-sql-cancellation.json)
+on both revisions. The separate 5 ms stdio probe completed its ordinary MySQL
+read before the timer on both revisions. For MongoDB the pooled probe recorded
+`sdk_canceled` at the client and `ok` in the server audit. The client received
+no request ID. These observations leave the order of completion and delivery
+undetermined. [Legacy SQL guard](baseline-sql-cancellation.json)
 · [Pooled SQL guard](comparison-sql-cancellation.json)
 
 The local `make db-mcp-demo` also held the disposable MySQL base table from

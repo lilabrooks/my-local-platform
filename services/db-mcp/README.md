@@ -163,14 +163,27 @@ database request the audit field `db_admitted` says whether it acquired a
 reader slot. An admitted request can still encounter a native connection quota.
 Every stdio process or Lambda execution environment has its own budget.
 
-An idle data socket can retire after one minute. Each target's pool expires
-after five minutes. The next read checks the current reader credential and
-configured CA even while a connection is warm. Changed or unreadable material
-retires the old pool. Admitted reads finish, and new reads can temporarily
-receive `busy` while it drains. Normal shutdown drains reads and closes
-connections. A MongoDB client also needs monitoring sockets for each member.
-The signed pilot still checks its grants and retrieves the reader secret for
-each request that reaches the executor.
+Each target's pool expires after five minutes. Each new admission checks the
+current reader credential and configured CA. Expiry or a change to either
+retires the pool. If a read is active, it can finish on the old connection
+and new reads can receive `busy` until the pool drains. An unreadable
+credential or CA fails closed and retires the old pool. An idle
+data socket can retire after one minute. A MongoDB client also opens
+monitoring sockets for each member. Stdio drains admitted reads on shutdown.
+Lambda can stop its execution environment before a shutdown callback runs.
+
+The signed router checks the caller's entitlement and the executor fetches
+the reader secret on each database call. Database login and privilege changes
+follow the engine's session rules. PostgreSQL `NOLOGIN` blocks fresh logins.
+An established reader keeps its session. MySQL applies table and column grant
+changes on the next request and database-wide changes on database reselection.
+A five-minute pool lifetime bounds new admissions to that generation. A read
+already admitted can finish later. Use grants scoped to the approved objects.
+For immediate withdrawal, remove every effective grant and have the database
+operator terminate the affected reader sessions across all processes. Verify
+the denial through both a warm client and a fresh login.
+[PostgreSQL login roles](https://www.postgresql.org/docs/19/role-attributes.html)
+· [MySQL privilege changes](https://dev.mysql.com/doc/refman/26.10/en/privilege-changes.html)
 
 PostgreSQL sets `application_name` to `meter-mcp/<request ID>` inside the
 read-only transaction. MySQL puts that ID in a statement comment. A DBA can
@@ -324,7 +337,9 @@ recorded the reader's statement in its table slow log with
 `long_query_time=0`. MongoDB profiling at level 1 with a filter on aggregates
 against the fixture view retained the pipeline and the request ID in its
 command comment. The test restored the settings. Teardown removed the
-containers and volumes that held the fixture diagnostics.
+containers and volumes that held the fixture diagnostics. PostgreSQL role
+defaults and MySQL's global `long_query_time` default take effect at login.
+Use a fresh reader session when checking a change to those defaults.
 
 The fixture permits its synthetic datasets in one Go SDK client session.
 That client received the approved labels verbatim with the notice
