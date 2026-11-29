@@ -46,10 +46,14 @@ against the fixture and uses a random loopback port. A race-enabled Go test
 exercises the signed handlers. The compiled stdio client then runs inside
 the disposable container against a loopback HTTPS endpoint. The endpoint
 verifies the two fixture signatures and supplies the corresponding IAM event.
-Both paths check the count, the observer denial, the reader's denial on
-another target and the failed read with an unrelated CA. Teardown checks
-the container, its volumes and the temporary files.
+Both paths check the count and the observer and cross-target denials. Each
+rejects an unrelated CA, recovers 32 with the trusted CA, then rejects a
+wrong hostname on the same reachable database and recovers 32 when the
+certified address is restored. The fixture checks private file permissions.
+The PostgreSQL rehearsal also checks the server environment after restart.
+Teardown verifies the container, its volumes and the temporary files.
 [Local results and AWS evidence limits](../validation/2026-11-29-signed-pilot-engines.md)
+· [TLS recovery and credential checks](../validation/2026-11-29-pilot-tls-and-fixture-credentials.md)
 
 Both the router and the executor reserve audit capacity before sending work
 downstream. An entitled caller receives `unavailable` if either component
