@@ -429,6 +429,10 @@ user label of the machine that launches the process.
 The [personal pilot runbook](pilot/README.md) covers the cheap identity stage,
 the separately approved hourly MySQL session, cost assumptions and cleanup.
 
+Use the [team adoption testing guide](validation/team-adoption-testing.md) in
+your staging environment to verify engineer access, measure how concurrent MCP
+reads affect the application, and decide how many readers the database can support.
+
 The intended work deployment has AWS-hosted PostgreSQL, MySQL and
 self-hosted MongoDB in different environments. Place an executor within
 each approved AWS network boundary. The adapters use native endpoints.
