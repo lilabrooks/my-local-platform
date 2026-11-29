@@ -201,7 +201,7 @@ done
 MLP_IMPACT_CGROUP=1 go -C services/db-mcp test -tags=integration -count=1 \
   -timeout=90s -v -run '^TestDemoApplicationImpact$' ./internal/dbmcp
 go -C services/db-mcp test -race -tags=integration -count=1 -timeout=120s \
-  -run '^TestDemoApplicationImpact ./internal/dbmcp
+  -run '^TestDemoApplicationImpact$' ./internal/dbmcp
 make db-mcp-demo
 ```
 
