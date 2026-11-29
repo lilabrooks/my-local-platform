@@ -1,27 +1,43 @@
 # Personal AWS database MCP pilot
 
-**Status, November 28, 2026.** The personal AWS identity test passed at
-`6e4552b`. At `2ce4806`, the signed reader counted 32 ready readings on
-private MySQL in `us-east-1`, and the router denied the observer the same query.
-AWS and Terraform confirmed cleanup after each run.
+**Status, November 29, 2026.** All three signed rehearsals passed locally.
+On November 28, the personal AWS identity test passed at `6e4552b`, and the
+private MySQL reader counted 32 at `2ce4806`. The router denied the observer
+and cleanup was verified. That result is the historical MySQL baseline.
 [Private MySQL run](#private-mysql-result-november-28-2026)
+
+## Three-engine live pilot
+
+Test **MySQL, PostgreSQL and self-hosted MongoDB** in the personal AWS
+account on the same reviewed commit. Run one private deployment at a time,
+starting with a fresh MySQL run. Use the staging and hourly approvals below
+for each engine. Confirm teardown before staging the next one.
+
+| Engine | Reader target | Private port | Required signed result | Live receipt for this candidate |
+|---|---|---:|---|---|
+| MySQL | `pilot-mysql` | 3306 | `run_sql` returns `[[32]]` | Pending |
+| PostgreSQL | `pilot-postgres` | 5432 | `run_sql` returns `[[32]]` | Pending |
+| Self-hosted MongoDB | `pilot-mongodb` | 27017 | `mongo_count` returns `32` | Pending |
+
+Complete each row with a dated receipt that names the commit and artifact
+hashes. Verify the reader discovers only the listed target and gets the
+expected count. The observer must discover zero targets and receive
+`denied` when it names the same target. Match both calls to the router
+audit and only the reader's call to the executor audit. Reconcile empty
+Terraform state with the service-native AWS inventory. The live pilot is
+complete when all three rows have those receipts.
 
 ## Rehearse one engine locally
 
 From the repository root, select one synthetic database with `PILOT_ENGINE`.
 The default is MySQL. Use Go, Docker with Linux amd64 support, Make, Bash,
-OpenSSL, jq, `shasum`, tar, zip and unzip. Run either command on its own.
+OpenSSL, jq, `shasum`, tar, zip and unzip. Rehearse the three fixtures in turn.
 
 ```sh
+PILOT_ENGINE=mysql make db-mcp-pilot-test
 PILOT_ENGINE=postgres make db-mcp-pilot-test
 PILOT_ENGINE=mongodb make db-mcp-pilot-test
 ```
-
-| Engine | Reader target | Private port | Known ready count |
-|---|---|---:|---|
-| `mysql` | `pilot-mysql` | 3306 | `run_sql` returns `[[32]]` |
-| `postgres` | `pilot-postgres` | 5432 | `run_sql` returns `[[32]]` |
-| `mongodb` | `pilot-mongodb` | 27017 | `mongo_count` returns `32` |
 
 The command packages two Linux arm64 Lambda binaries and the selected
 Linux amd64 image. It imports that image, verifies the executor ZIP's CA
@@ -75,13 +91,15 @@ Use a clean checkout of the reviewed commit. Save artifacts outside git in
 a new private directory. The hourly package includes the synthetic server's
 TLS private key. Each packaging run creates a new seven-day certificate.
 Set the same engine for packaging, rehearsal, the saved Terraform plan and
-the signed verifier. These commands build and rehearse a PostgreSQL candidate.
+the signed verifier. Start with `mysql`. Repeat with `postgres` and then
+`mongodb` in their respective runs, using the same source commit.
 
 ```sh
-export PILOT_ENGINE=postgres
+export PILOT_ENGINE=mysql
 export TF_VAR_pilot_engine="$PILOT_ENGINE"
-bash services/db-mcp/pilot/package.sh hourly "$HOME/db-mcp-pilot-candidate"
-bash services/db-mcp/pilot/rehearse.sh "$HOME/db-mcp-pilot-candidate"
+candidate_dir="$HOME/db-mcp-pilot-candidate-$PILOT_ENGINE"
+bash services/db-mcp/pilot/package.sh hourly "$candidate_dir"
+bash services/db-mcp/pilot/rehearse.sh "$candidate_dir"
 make db-mcp-build
 ```
 
@@ -185,7 +203,7 @@ measured about 284 MiB. Allow for S3 requests/storage, endpoint data, Lambda, lo
 and partial endpoint hours. With up to 100 short calls and prompt teardown,
 **$0.06 is the estimate for the in-region work** before tax and credits.
 Include outbound data transfer for the operator's S3 readback when pricing a run.
-Before approving another engine, price its actual measured archive size,
+Before each run, price the selected engine's measured archive size,
 check its startup deadline on the selected AMI and assign a fresh ceiling
 and cleanup window. Tear down one pilot before staging the next engine.
 [EC2](https://aws.amazon.com/ec2/instance-types/t3/),
@@ -221,16 +239,18 @@ Both the EC2 database subnet and the Lambda/Secrets Manager endpoint subnet
 must show the chosen AZ ID in the plan. Confirm the AMI, SG references,
 exact artifact version, CA hash, role permissions,
 resource tags and cleanup coverage. Download that S3 object version as the
-operator and compare its SHA-256 to the qualified archive. Propose a **$0.25 ceiling**, a
-25-minute destroy deadline from the start of provisioning and a further
-35 minutes for cleanup. The owner approves the actual cap, clock and
-cleanup owner against the shared $5 monthly allowance. Verify the AWS
+operator and compare its SHA-256 to the qualified archive. The November 28
+MySQL run used a $0.25 ceiling across its two attempts, a 25-minute destroy
+deadline and a further 35 minutes for cleanup. For each new run, record its
+approved cap, proof cutoff, destroy deadline and cleanup owner against the
+shared $5 monthly allowance. Verify the AWS
 balance before approval. AWS budget notifications are delayed.
 
 Poll status about once a minute. Check instance status and Lambda state as
 soon as each exists. Check the EC2 console for the fixture-ready or failed
-line. This job has an eight-minute startup deadline. Start proof by minute
-20 or begin cleanup. Run the same command with `PILOT_PHASE=hourly`.
+line. This job has an eight-minute startup deadline. Begin cleanup if proof
+cannot start by the approved cutoff (minute 20 in the November 28 run).
+Run the same command with `PILOT_PHASE=hourly`.
 Require the signed count of 32 and direct denial on *both* functions for
 *both* roles. The verifier also queries the executor group with all six IDs.
 It requires the reader's query and checks again five seconds after both

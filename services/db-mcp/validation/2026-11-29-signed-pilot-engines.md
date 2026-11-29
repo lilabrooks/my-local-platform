@@ -66,14 +66,15 @@ of an unknown engine. [Signed checks](../internal/pilot/packaged_test.go) ·
 
 ## Before a personal AWS run
 
-AWS has live evidence for the earlier private MySQL deployment. PostgreSQL
-and MongoDB still need a separately approved staging and hourly run before
-claiming AWS results. The local run exercised the handlers in a test process.
+The earlier private MySQL deployment is the historical baseline. The new
+pilot requires fresh live results on MySQL, PostgreSQL and self-hosted
+MongoDB at the same reviewed commit. All three AWS runs are pending.
+The local rehearsal exercised the handlers in a test process.
 AWS must establish IAM enforcement, Lambda invocation and capacity, the
 private network route, Secrets Manager access, CloudWatch delivery and
 service-native teardown. Keep one engine per deployment. Record its actual
 AMI, archive and S3 readback size, first ready signal, signed count, denial
 and final cloud inventory. Price that candidate and obtain its budget
 and teardown window. Replicas, failover, Aurora and DocumentDB require
-their own topology and evidence. [Pilot runbook](../pilot/README.md) ·
+their own topology and evidence. [Three-engine live pilot](../pilot/README.md#three-engine-live-pilot) ·
 [Personal pilot follow-ups](https://github.com/lilabrooks/my-local-platform/issues/196#issuecomment-7248104032)

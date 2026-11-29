@@ -527,8 +527,10 @@ before the executor obtained a credential. A different CA caused the entitled
 reader's connection to fail. The local `--catalog` showcase still uses the
 user label of the machine that launches the process.
 
-The [personal pilot runbook](pilot/README.md) covers the identity stage,
-the separately approved hourly session, cost assumptions and cleanup.
+The next personal AWS pilot requires fresh live runs on MySQL, PostgreSQL
+and self-hosted MongoDB at one reviewed revision. Verify each deployment's
+reader count, observer denial and teardown before starting the next.
+[Three-engine pilot runbook](pilot/README.md#three-engine-live-pilot) ·
 [Local signed rehearsal results](validation/2026-11-29-signed-pilot-engines.md)
 
 Use the [team adoption testing guide](validation/team-adoption-testing.md) in
