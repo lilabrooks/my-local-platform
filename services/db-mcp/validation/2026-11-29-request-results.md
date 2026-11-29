@@ -94,6 +94,48 @@ receive the non-scalar mask. A local stdio catalog with 600 distinct names
 of 63 bytes refused oversized metadata and returned the ordinary single-field
 description in the same session.
 
+## Rebased implementation with pooled readers
+
+On November 29, 2026, from 04:20:50 to 04:22:22 UTC, the commands below
+ran on macOS arm64 with Go 1.27.4. The implementation incorporated the
+pooled readers, cancellation and error classification. Docker confirmed
+two CPUs and 1 GiB for each pinned engine before and after the demo.
+The seed tree and the 192 MiB per-child ceiling were the same as in the
+original run. [Measured revision](https://github.com/lilabrooks/my-local-platform/commit/e43cc593278373fbe448f7e2a8abf40ea71d3261)
+
+| Engine | Wide / narrow response, bytes | Peak child RSS, bytes | Dispatch allocated, bytes | Final encoding allocated, bytes |
+|---|---:|---:|---:|---:|
+| PostgreSQL 19 | 173 / 186 | 26,574,848 | 331,816 | 640 |
+| MySQL 26.10 | 173 / 186 | 25,346,048 | 287,264 | 1,464 |
+| MongoDB 9.0 | 152 / 188 | 26,394,624 | 255,288 | 448 |
+
+The wide query returned an empty, truncated result on all three engines.
+The narrow projection returned both sequence numbers, the empty control
+reported no truncation and the next narrow query succeeded. Each engine
+matched four replies to four audit receipts. The allocation helper passed
+the same 32-hex request ID through dispatch and final encoding. Its wide
+bodies measured 173 bytes on SQL and 152 on MongoDB. The original helper
+used a shorter ID and measured 156 and 135 bytes, respectively.
+
+| Compiled child session | Catalog peak RSS, bytes | Signed peak RSS, bytes |
+|---|---:|---:|
+| Frame limit plus one byte | 25,837,568 | 26,230,784 |
+| Incomplete frame at EOF | 26,181,632 | 25,788,416 |
+| Fresh session and argument refusal | 25,772,032 | 26,279,936 |
+
+The frame tests used the original 96 KiB test setting for the first two
+sessions. The fresh session used the 16 MiB SDK setting, accepted 65,536
+argument bytes, refused 65,537 and accepted the ordinary follow-up.
+The wide and narrow database calls were offered together. Their execution
+overlap, an eight-read burst and a full 16 MiB frame remain unmeasured.
+
+The race suite and signed TLS MySQL rehearsal passed. The signed reader
+counted 32 and the observer received a denial. The transaction-reader
+regression returned `ambiguous_date` for a MySQL driver zero time and
+`0001-01-01` for PostgreSQL. The native MySQL fixture retained
+`NO_ZERO_DATE`. Teardown left zero project containers, networks or volumes
+and removed all six generated logins. All checks ran locally.
+
 ## Reproduce
 
 Run in a fresh checkout with the three fixture ports free. Set the same
