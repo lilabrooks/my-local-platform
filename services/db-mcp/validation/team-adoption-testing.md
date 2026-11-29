@@ -15,33 +15,79 @@ boundary pass.
 
 ## Establish the candidate and the stopping conditions
 
-Pin the upstream commit, team patches, Go dependencies and deployment
-artifact digest in the team's repository. A small export can retain
-`LICENSE`, `services/db-mcp/`, `local/docker-compose.db-mcp.yml` and
-`local/bootstrap/db-mcp/` at their existing paths. Carry over the ignore
-rule for generated credentials under `local/tmp/`. From a clean export on
-macOS or Linux, use the Go version in `services/db-mcp/go.mod`, Docker
-Compose and free loopback ports 58432, 58306 and 58017.
+Choose the full upstream commit your team is reviewing. In a new, empty
+team Git repository, set `MCP_REVISION` to that 40-character SHA and run
+this Bash block from the repository root. It imports the license, Go module
+and fixtures at the paths the binaries use. The temporary clone fetches
+file contents on demand. Keep `UPSTREAM_COMMIT`, `go.sum`, team patches
+and the eventual deployment artifact digest with your release record.
 
 ```bash
 (
-  set -e
+  set -euo pipefail
+  [[ ${MCP_REVISION:?set the reviewed upstream SHA} =~ ^[[:xdigit:]]{40}$ ]]
+  src=$(mktemp -d)
+  trap 'rm -rf -- "$src"' EXIT
+  git clone --depth=1 --filter=blob:none --no-checkout --no-tags \
+    https://github.com/lilabrooks/my-local-platform.git "$src"
+  git -C "$src" fetch --depth=1 origin "$MCP_REVISION"
+  revision=$(git -C "$src" rev-parse 'FETCH_HEAD^{commit}')
+  [[ $revision == "$MCP_REVISION" ]]
+  git -C "$src" archive "$revision" -- LICENSE services/db-mcp \
+    local/docker-compose.db-mcp.yml local/bootstrap/db-mcp | tar -x
+  printf '%s\n' "$revision" > UPSTREAM_COMMIT
+  printf '\n/local/tmp/\n/bin/\n' >> .gitignore
+  git check-ignore -q local/tmp/db-mcp/pg-reader
+  git check-ignore -q bin/mlp-db-mcp
+)
+```
+
+Run the following from the export on macOS or Linux with Bash, the Go
+toolchain specified in `services/db-mcp/go.mod`, Docker Compose, `shasum`
+and free loopback ports 58432, 58306 and 58017. On Linux the race tests
+require cgo and a C compiler. The optional signed rehearsal also uses
+OpenSSL, jq, zip, unzip, tar, cmp and Docker support for `linux/amd64`,
+including emulation on ARM hosts when needed.
+
+```bash
+(
+  set -euo pipefail
+  export GOWORK=off
   mkdir -p bin
   go -C services/db-mcp test -race -count=1 ./...
+  go -C services/db-mcp test -race -count=1 -tags=awspilot \
+    -run '^TestCloudWatchPilotAudit$' ./internal/pilot
   CGO_ENABLED=0 go -C services/db-mcp build -trimpath \
     -o ../../bin/mlp-db-mcp ./cmd/mlp-db-mcp
   trap 'go -C services/db-mcp run ./cmd/db-mcp-fixtures -root ../.. down' EXIT
   go -C services/db-mcp run ./cmd/db-mcp-fixtures -root ../.. up
   go -C services/db-mcp test -tags=integration -count=1 -v \
     -run '^TestDemo' ./internal/dbmcp
+  go -C services/db-mcp run ./cmd/db-mcp-fixtures -root ../.. down
+  trap - EXIT
+  root=$(pwd -P)
+  project=mlp-db-mcp-$(printf %s "$root" | shasum -a 256 | cut -c1-10)
+  label="label=com.docker.compose.project=$project"
+  containers=$(docker container ls -aq --filter "$label")
+  volumes=$(docker volume ls -q --filter "$label")
+  networks=$(docker network ls -q --filter "$label")
+  [[ -z $containers && -z $volumes && -z $networks ]]
+  for login in pg-owner pg-reader my-owner my-reader mg-owner mg-reader; do
+    [[ ! -e local/tmp/db-mcp/$login && ! -L local/tmp/db-mcp/$login ]]
+  done
 )
 ```
 
-Each fixture should return 32 ready readings out of 64. Check that teardown
-removed the fixture containers, network, volumes and generated login files.
-For the signed client, `bash services/db-mcp/pilot/rehearse.sh` also checks
-a permitted read and a denial through its local TLS path. [Module and
-fixture instructions][service]
+The integration assertions check 32 ready readings out of 64 on all three
+engines, including MongoDB. They also check native access denials. The
+checks after teardown require empty inventories under this checkout's
+Compose project label and removal of all six generated logins.
+These commands replace the upstream Makefile's `db-mcp-test`,
+`db-mcp-build`, `db-mcp-up`, `db-mcp-demo` and `db-mcp-down` targets.
+For the local signed TLS test, run `bash services/db-mcp/pilot/rehearse.sh`
+in place of `make db-mcp-pilot-test`. The [starter archive in PR #222][starter]
+packages a shorter one-command smoke demo. Teams qualifying a deployment
+should also run the tests above. [Full-checkout showcase background][service]
 · [Signed rehearsal][pilot]
 
 Choose the access mode explicitly. Direct stdio trusts the operator's catalog
@@ -49,7 +95,12 @@ and labels the local OS user. The signed AWS pilot authenticates two roles and
 routes a single private MySQL target. The reader counted 32 on EC2-hosted
 MySQL. The router denied the observer before contacting the executor. A team
 deploying a shared service supplies approved target routing, private network
-paths, authoritative engineer identity and grants.
+paths, authoritative engineer identity and grants. Upstream recognizes one
+reader role for one target and applies admission limits per process.
+Before testing two people with different grants, selective revocation or
+per-caller fairness across executors, implement those controls in the
+team service. A team can already withdraw the database's native view grant
+and test the effect on that database login.
 The current catalog admits non-production environment labels. Production
 onboarding needs an explicit design and owner decision. [Pilot trust and
 results][pilot] · [Deployment qualification][deployment]
@@ -78,6 +129,8 @@ following decisions before starting.
 Use an owner connection to seed known included and excluded rows, an
 excluded field and a known populated base object. Give the MCP a separate
 native login restricted to the approved view or sanitized collection.
+The MCP user can discover approved metadata, read approved data and request
+supported query plans. Its tools expose no writes, DDL or grant changes.
 Keep setup writes, diagnostics and test migrations on dedicated operator
 connections. The application writes and reads back its private counter with
 its own application-equivalent login, outside the MCP.
@@ -104,7 +157,10 @@ fidelity][limits] · [Views and client handling][views]
 If users compare results across engines, seed the same case/accent/trailing-space
 variants and timestamps around a daylight-saving transition. Record collation
 and session time zone. Compare filter counts, groups and ordered values with
-the native reader on each engine. Document visible differences in the user
+the native reader on each engine. For MySQL, include a projection alias
+that shadows a nullable base field, an explicit NULL placement and a small
+LIMIT. Check the returned IDs and their order. [MySQL ordering regression][ordering]
+Document visible differences in the user
 contract. For a promised replica freshness bound, commit a marker through
 the native application, time its first appearance through the MCP and record
 the serving member and observed lag. [Cross-engine semantics][semantics]
@@ -151,7 +207,8 @@ Measure the executor's CPU and memory separately. Compare a small fixed
 sample against the application's agreed budget.
 
 The upstream 131,072-record warm run used one MCP reader. Every timed
-indexed count returned 1 and every timed broad count returned 8,192.
+indexed count returned 1 and every timed broad count returned 8,192, as
+asserted by the workload. The raw slot records contain the timings.
 After recovery, the owner collected one plan per shape on each engine.
 Each broad plan showed a full scan. All six broad blocks recorded
 zero container block-read bytes. That measurement supports a comparison of
@@ -159,13 +216,21 @@ warm scans. Teams supply evidence for their own storage and concurrency.
 [Recorded plans and raw slots][largerecord] · [PR #219][large] · [Earlier
 burst and retry baseline][baseline]
 
+When the selected upstream revision includes both workload studies, their
+records are also in the exported module at `scale/results/2026-11-29/README.md`
+and `validation/2026-11-29-application-impact.md`. The links here identify
+the reviewed revisions for teams starting with a different export.
+
 **Test migrations on a staging copy.** Time an application update beside a
 permitted MCP read, then time the same update once a schema migration is
 observed waiting on that read. Observe native session IDs/lock modes, write
-latency, verified readback and recovery. In the local 750 ms held-read
-fixture, the queued application writes took about 738 ms on PostgreSQL and
-748 ms on MySQL. Test the migration's own session lock timeout or scheduling
-policy against the application's budget. For long-lived reads, capture the
+latency, verified readback and recovery. Beside the local 750 ms reader,
+one application update took 0.609 ms on PostgreSQL and 0.593 ms on MySQL.
+Once the migration queued, one update per engine took 738.238 and
+748.254 ms, respectively. Its readback started after the update committed.
+The remaining reader lifetime affects the wait. The MCP's 15 s deadline
+covers the MCP call. Set the migration's lock timeout and the application's
+wait budget separately. For long-lived reads, capture the
 relevant vacuum, purge, spill or replica-lag signal if it changes the
 maintenance decision. [Migration measurements and raw timings][impactrecord]
 · [PR #217][impact]
@@ -234,8 +299,12 @@ sample shows no storage reads, record that outcome and end the run.
    dispatch or secret lookups. For an entitled request, verify the expected
    dataset or documented tool refusal. Role-session
    names are caller-chosen in the pilot. Validate attribution even when two
-   people share an AWS role. [Advertised-tool regression][tools] ·
-   [Attribution and revocation][revocation]
+   people share an AWS role. Upstream's `TestSignedAdvertisedToolAuthorization`
+   counts executor dispatches for every advertised tool. `TestPilotMySQL`
+   separately checks credential lookup for allowed and denied `run_sql`.
+   For team staging, also exercise a target-scoped tool on an engine that
+   cannot serve it and verify the documented refusal. [Signed router tests][tools]
+   · [MySQL pilot test][lookup] · [Attribution and revocation][revocation]
 2. **Withdraw one grant with sessions still open.** Remove Alice's grant on
    the shared target while the upstream session and pool remain warm. By the
    agreed cutoff, Alice loses discovery and direct reads on that target,
@@ -284,10 +353,13 @@ limits and carry forward dated results for unchanged paths.
 [revocation]: https://github.com/lilabrooks/my-local-platform/issues/205
 [response]: https://github.com/lilabrooks/my-local-platform/issues/212
 [impact]: https://github.com/lilabrooks/my-local-platform/pull/217
-[impactrecord]: https://github.com/lilabrooks/my-local-platform/blob/348b2d27c32474155ab8340c343cc784645d325b/services/db-mcp/validation/2026-11-29-application-impact.md
-[tools]: https://github.com/lilabrooks/my-local-platform/pull/218
+[impactrecord]: https://github.com/lilabrooks/my-local-platform/blob/e70b335d4e50c6dd2af2b233e18b6c240faff85f/services/db-mcp/validation/2026-11-29-application-impact.md
+[tools]: ../internal/pilot/router_test.go
+[lookup]: ../internal/pilot/mysql_test.go
+[starter]: https://github.com/lilabrooks/my-local-platform/pull/222
+[ordering]: https://github.com/lilabrooks/my-local-platform/pull/223
 [large]: https://github.com/lilabrooks/my-local-platform/pull/219
-[largerecord]: https://github.com/lilabrooks/my-local-platform/blob/7b6eb6e76cafaf52ae6941dcb01adbd673f76b13/services/db-mcp/scale/results/2026-11-29/README.md
+[largerecord]: https://github.com/lilabrooks/my-local-platform/blob/be1a04bc69f906b398c25d0fe152d66ca77f629d/services/db-mcp/scale/results/2026-11-29/README.md
 [aurora]: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Endpoints.Reader.html
 [documentdb]: https://docs.aws.amazon.com/documentdb/latest/devguide/mongo-apis.html
 [cpu]: https://docs.kernel.org/admin-guide/cgroup-v2.html#cpu-interface-files

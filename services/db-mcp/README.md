@@ -7,7 +7,10 @@ the reader cannot access.
 
 ## Run the showcase
 
-From the repository root on macOS or Linux, use Go 1.27 and Docker with
+Teams importing the module and fixtures into their own repository can use
+the [standalone build, test and teardown commands](validation/team-adoption-testing.md#establish-the-candidate-and-the-stopping-conditions).
+
+From the my-local-platform repository root on macOS or Linux, use Go 1.27 and Docker with
 Compose. The first run downloads the pinned database images and Go modules.
 
 ```sh
@@ -17,7 +20,7 @@ make db-mcp-demo
 
 The demo builds `bin/mlp-db-mcp`, starts three dedicated containers, and
 launches the binary as an MCP subprocess. All three engines
-should report 32 ready readings out of 64. The final lines report the
+must return 32 ready readings out of 64 for the demo to pass. Its logs report the
 database permission checks and the number of requests matched to audit records.
 
 The fixtures publish only on loopback, on ports 58432, 58306 and 58017.
