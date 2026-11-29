@@ -91,9 +91,19 @@ run "private_dependency_contract" {
   command = plan
   module { source = "./hourly" }
   override_resource {
+    target          = aws_iam_role.fixture
+    override_during = plan
+    values          = { arn = "arn:aws:iam::${join("", ["0000", "0000", "0001"])}:role/mlp-db-mcp-fixture" }
+  }
+  override_resource {
     target          = aws_iam_role.executor
     override_during = plan
     values          = { arn = "arn:aws:iam::${join("", ["0000", "0000", "0001"])}:role/mlp-db-mcp-executor" }
+  }
+  override_resource {
+    target          = aws_secretsmanager_secret.reader
+    override_during = plan
+    values          = { arn = "arn:aws:secretsmanager:us-east-1:${join("", ["0000", "0000", "0001"])}:secret:mlp-db-mcp-reader-picked" }
   }
   override_resource {
     target          = aws_security_group.role["executor"]

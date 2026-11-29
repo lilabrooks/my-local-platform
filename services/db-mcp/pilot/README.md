@@ -262,8 +262,8 @@ The reader discovered only `pilot-mysql` and got `[[32]]` from `run_sql`.
 The observer discovered zero targets and got `denied` when it named the
 same target and submitted the same query. AWS denied all four direct Lambda
 invocation permission checks. CloudWatch matched all six requests at the
-router. Only the reader's query appeared at the executor through the final
-five-second recheck. CloudTrail recorded successful `PutSecretValue` by the
+router. Of those six request IDs, only the reader's `run_sql` appeared at the
+executor through the final five-second recheck. CloudTrail recorded successful `PutSecretValue` by the
 fixture and `GetSecretValue` by the executor. Both events carried a VPC
 endpoint ID.
 

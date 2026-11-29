@@ -275,7 +275,8 @@ company's own deployment before expanding access.
 Record a live result for each engine and hosting configuration before
 claiming that configuration on AWS. RDS and Aurora MySQL, PostgreSQL,
 self-hosted MongoDB, DocumentDB and cross-account trust each still need
-their own AWS validation.
+their own AWS validation. Shared-load fairness and quotas still need a test
+with two callers who both have database access.
 
 ### Aurora MySQL and Amazon DocumentDB
 
