@@ -73,7 +73,10 @@ builds the MCP, queries all three engines and checks fixture cleanup.
 
 ## Run the showcase
 
-From the repository root on macOS or Linux, use Go 1.27 and Docker with
+Teams importing the module and fixtures into their own repository can use
+the [standalone build, test and teardown commands](validation/team-adoption-testing.md#establish-the-candidate-and-the-stopping-conditions).
+
+From the my-local-platform repository root on macOS or Linux, use Go 1.27 and Docker with
 Compose. The first run downloads the pinned database images and Go modules.
 
 ```sh
@@ -83,7 +86,7 @@ make db-mcp-demo
 
 The demo builds `bin/mlp-db-mcp`, starts three dedicated containers, and
 launches the binary as an MCP subprocess. All three engines
-should report 32 ready readings out of 64. The final lines report the
+must return 32 ready readings out of 64 for the demo to pass. Its logs report the
 database permission checks and the number of requests matched to audit records.
 
 The fixtures publish only on loopback, on ports 58432, 58306 and 58017.
@@ -408,11 +411,12 @@ database health and deployment behavior require their own observations.
 ### Larger local query comparison
 
 On PostgreSQL, MySQL and MongoDB, every timed indexed count returned 1 and
-every timed broad count returned 8,192. After recovery, the broad-query
-plan on each engine showed a scan of all 131,072 records. The independent
+every timed broad count returned 8,192. After the final application and MCP
+checks passed, the owner collected a broad-query plan on each engine. All
+three plans showed a scan of 131,072 records. The independent
 application's read and write timings varied by engine.
 [Workload, plans and results](scale/results/2026-11-29/README.md)
-· [Application writes behind a queued migration](https://github.com/lilabrooks/my-local-platform/pull/217)
+· [Application writes behind a queued migration](validation/2026-11-29-application-impact.md)
 
 ### Local multi-user baseline
 
@@ -441,7 +445,7 @@ MongoDB sort, group and distinct returned `unavailable` with no partial
 rows when the test reduced the server memory limits below the work needed.
 Keep disk use disabled for these reads.
 [Workload, plans, lock waits and raw measurements](validation/2026-11-29-application-impact.md)
-· [Larger warm comparison with scheduled application arrivals](https://github.com/lilabrooks/my-local-platform/pull/219)
+· [Larger warm comparison with scheduled application arrivals](scale/results/2026-11-29/README.md)
 
 ### View grants and client sessions
 
@@ -523,6 +527,10 @@ user label of the machine that launches the process.
 
 The [personal pilot runbook](pilot/README.md) covers the cheap identity stage,
 the separately approved hourly MySQL session, cost assumptions and cleanup.
+
+Use the [team adoption testing guide](validation/team-adoption-testing.md) in
+your staging environment to verify engineer access, measure how concurrent MCP
+reads affect the application, and decide how many readers the database can support.
 
 The intended work deployment has AWS-hosted PostgreSQL, MySQL and
 self-hosted MongoDB in different environments. Place an executor within
