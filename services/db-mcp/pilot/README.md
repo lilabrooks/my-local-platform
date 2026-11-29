@@ -68,7 +68,7 @@ reader and the compiled signed client check 131,136 total, 32 ready, 131,072
 in the added cohort, 8,192 at station `scale-07` and one with sequence 81.
 The observer and the database reader keep their existing grants. The larger
 cohort lives in that run's temporary volume. The AWS package contains the
-64-record bootstrap.
+64-record bootstrap. [Larger signed rehearsal results](../validation/2026-11-29-signed-local-scale.md)
 
 Both the router and the executor reserve audit capacity before sending work
 downstream. An entitled caller receives `unavailable` if either component
