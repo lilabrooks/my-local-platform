@@ -405,6 +405,15 @@ error, its successful follow-on read, and all seven public failure codes.
 These fixtures exercise how the application handles reported errors. Actual
 database health and deployment behavior require their own observations.
 
+### Larger local query comparison
+
+On PostgreSQL, MySQL and MongoDB, every timed indexed count returned 1 and
+every timed broad count returned 8,192. After recovery, the broad-query
+plan on each engine showed a scan of all 131,072 records. The independent
+application's read and write timings varied by engine.
+[Workload, plans and results](scale/results/2026-11-29/README.md)
+· [Application writes behind a queued migration](https://github.com/lilabrooks/my-local-platform/pull/217)
+
 ### Local multi-user baseline
 
 The load baseline drives compiled MCP servers over stdio against the three
