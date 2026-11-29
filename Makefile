@@ -229,7 +229,7 @@ UNCACHED_MODULES := k8s/validate
 
 .PHONY: db-mcp-build db-mcp-up db-mcp-test db-mcp-demo db-mcp-down
 .PHONY: db-mcp-pilot-test
-db-mcp-pilot-test: ## Rehearse the signed MCP pilot against its packaged, TLS-verified MySQL fixture
+db-mcp-pilot-test: ## Rehearse one signed, TLS-verified fixture (PILOT_ENGINE=mysql, postgres or mongodb)
 	bash services/db-mcp/pilot/rehearse.sh
 
 .PHONY: db-mcp-pilot-init

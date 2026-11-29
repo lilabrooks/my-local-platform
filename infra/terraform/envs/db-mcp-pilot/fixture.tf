@@ -53,6 +53,7 @@ module "hourly" {
   count                = var.hourly == null ? 0 : 1
   source               = "./hourly"
   account              = local.account
+  engine               = var.pilot_engine
   reader_role          = aws_iam_role.caller["reader"].unique_id
   ami_id               = var.hourly.ami_id
   availability_zone_id = var.hourly.availability_zone_id

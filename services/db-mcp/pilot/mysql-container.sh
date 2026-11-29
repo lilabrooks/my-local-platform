@@ -38,4 +38,4 @@ for stmt in 'SELECT service_note FROM meter_events LIMIT 1' 'UPDATE readings SET
     exit 1
   fi
 done
-echo "MySQL fixture verified 32 ready readings, TLS and both native grant denials."
+echo "MySQL $(query 'SELECT VERSION()') verified 32 ready readings, TLS and both native grant denials."

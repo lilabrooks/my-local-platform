@@ -6,20 +6,33 @@ private MySQL in `us-east-1`, and the router denied the observer the same query.
 AWS and Terraform confirmed cleanup after each run.
 [Private MySQL run](#private-mysql-result-november-28-2026)
 
-## Rehearse once locally
+## Rehearse one engine locally
 
-From the repository root, run `make db-mcp-pilot-test` with Go, Docker, Bash,
-OpenSSL, jq, zip and unzip installed. It packages two Linux arm64 Lambda
-binaries and the pinned Linux amd64 MySQL image, then runs the image on a
-random loopback port. It removes its container, volume and temporary keys.
+From the repository root, select one synthetic database with `PILOT_ENGINE`.
+The default is MySQL. Use Go, Docker with Linux amd64 support, Make, Bash,
+OpenSSL, jq, `shasum`, tar, zip and unzip. Run either command on its own.
 
-On Docker Desktop, the signed MCP reader returned 32 ready readings through
-MySQL 26.10 over verified TLS. The observer received a denial before secret
-retrieval. The router and executor recorded the reader's request ID, and
-only the router recorded the observer's. The fixture also denied the native
-reader access to the base table and a zero-row update. An unrelated CA
-failed the same allowed query. The local HTTP test verifies SigV4 signatures
-with fixture keys and supplies the corresponding AWS event shape.
+```sh
+PILOT_ENGINE=postgres make db-mcp-pilot-test
+PILOT_ENGINE=mongodb make db-mcp-pilot-test
+```
+
+| Engine | Reader target | Private port | Known ready count |
+|---|---|---:|---|
+| `mysql` | `pilot-mysql` | 3306 | `run_sql` returns `[[32]]` |
+| `postgres` | `pilot-postgres` | 5432 | `run_sql` returns `[[32]]` |
+| `mongodb` | `pilot-mongodb` | 27017 | `mongo_count` returns `32` |
+
+The command packages two Linux arm64 Lambda binaries and the selected
+Linux amd64 image. It imports that image, verifies the executor ZIP's CA
+against the fixture and uses a random loopback port. A race-enabled Go test
+exercises the signed handlers. The compiled stdio client then runs inside
+the disposable container against a loopback HTTPS endpoint. The endpoint
+verifies the two fixture signatures and supplies the corresponding IAM event.
+Both paths check the count, the observer denial, the reader's denial on
+another target and the failed read with an unrelated CA. Teardown checks
+the container, its volumes and the temporary files.
+[Local results and AWS evidence limits](../validation/2026-11-29-signed-pilot-engines.md)
 
 Both the router and the executor reserve audit capacity before sending work
 downstream. An entitled caller receives `unavailable` if either component
@@ -41,7 +54,7 @@ for those and the existing platform stacks.
 
 The stdio bridge signs a POST to a public HTTPS Lambda function URL. AWS_IAM
 authenticates it. The router reads the account, assumed-role session ARN and
-immutable role ID from the AWS event. The reader sees `pilot-mysql`. The
+immutable role ID from the AWS event. The reader sees the selected target. The
 observer sees an empty target list. Each tool that names a target goes
 through the same grant check. Session names appear in audit and can be chosen
 by the caller. The two roles establish role-level access.
@@ -61,8 +74,12 @@ access require a separate qualification.
 Use a clean checkout of the reviewed commit. Save artifacts outside git in
 a new private directory. The hourly package includes the synthetic server's
 TLS private key. Each packaging run creates a new seven-day certificate.
+Set the same engine for packaging, rehearsal, the saved Terraform plan and
+the signed verifier. These commands build and rehearse a PostgreSQL candidate.
 
 ```sh
+export PILOT_ENGINE=postgres
+export TF_VAR_pilot_engine="$PILOT_ENGINE"
 bash services/db-mcp/pilot/package.sh hourly "$HOME/db-mcp-pilot-candidate"
 bash services/db-mcp/pilot/rehearse.sh "$HOME/db-mcp-pilot-candidate"
 make db-mcp-build
@@ -76,11 +93,11 @@ Use `package.sh identity` when preparing only the router.
 
 | Supplied by | Delivery and first usable observation | Cleanup owner |
 |---|---|---|
-| Build checkout | Go module pins, including MySQL driver v1.11.0 and Lambda Go v1.55.1. Terraform locks the AWS provider. The ZIPs contain an executable named `bootstrap` for `provided.al2023`. | Operator retires private local artifacts. |
+| Build checkout | The Go module pins pgx v5.13.0, MySQL driver v1.11.0, MongoDB driver v2.10.1 and Lambda Go v1.55.1. Terraform locks the AWS provider. The ZIPs contain an executable named `bootstrap` for `provided.al2023`. | Operator retires private local artifacts. |
 | IAM and Lambda | Two roles trust the specified operator. The router gets immutable role IDs and no DB credentials. Both profiles must return their own STS ARN through signed `whoami`. | Pilot Terraform state owns the roles, policies, functions, URL and log groups. |
-| Optional package stage | Private versioned S3 object holds the pinned amd64 MySQL image, seed SQL and TLS leaf. Bucket policy restricts reads to the operator and fixture role. EC2 fetches the exact version through an S3 gateway endpoint and verifies its SHA-256 before loading the image. | Pilot bucket is dedicated to this run. Teardown includes versions and delete markers. |
+| Optional package stage | Private versioned S3 object holds the selected pinned amd64 image, seed and TLS leaf. Bucket policy restricts reads to the operator and fixture role. EC2 fetches the exact version through an S3 gateway endpoint and verifies its SHA-256 before loading the image. | Pilot bucket is dedicated to this run. Teardown includes versions and delete markers. |
 | Hourly compute | Resolve the regional recommended x86_64 ECS-optimized AL2023 AMI and record its image ID, name, owner and Docker version. Check the selected image supplies Docker, AWS CLI, OpenSSL, tar and sha256sum. Its systemd seed job runs after Docker and cloud-init. First useful signal is the fixture-ready line on the EC2 console. | Pilot state owns one `t3.small`, its encrypted 30 GiB gp3 root volume and instance profile. |
-| Private database and reader | Fixture generates both passwords on the host. After TLS, count and grant checks it writes the reader password to Secrets Manager. Only the executor role can get the current value within the runtime roles. Its ZIP carries the CA. One interface endpoint serves Secrets Manager. Security groups allow executor → MySQL on 3306, with one VPC and one AZ. The signed count and a correlated executor audit prove the private path. | Pilot state owns the VPC, two private subnets, security groups, endpoints and secret. Track Lambda-managed network interfaces until deletion. |
+| Private database and reader | Fixture generates both passwords on the host. After TLS, count and grant checks it writes the reader password to Secrets Manager. Only the executor role can get the current value within the runtime roles. Its ZIP carries the selected engine's CA. One interface endpoint serves Secrets Manager. Security groups allow the executor to reach that engine's single port in one VPC and AZ. | Pilot state owns the VPC, two private subnets, security groups, endpoints and secret. Track Lambda-managed network interfaces until deletion. |
 
 The local demo and the hourly fixture use the digest pinned in the
 [fixture Compose file](../../../local/docker-compose.db-mcp.yml).
@@ -163,11 +180,14 @@ inventory was empty. The private run receipt is stored at
 The candidate targets `us-east-1`. For one hour, the observed list rate for
 a Linux `t3.small` is about $0.021. The single interface endpoint adds
 about $0.01, 30 GiB of gp3 about $0.0033 and one secret about $0.00056.
-The S3 gateway endpoint has no hourly fee. The fixture archive measured
-about 284 MiB. Allow for S3 requests/storage, endpoint data, Lambda, logs,
+The S3 gateway endpoint has no hourly fee. The November 28 MySQL archive
+measured about 284 MiB. Allow for S3 requests/storage, endpoint data, Lambda, logs,
 and partial endpoint hours. With up to 100 short calls and prompt teardown,
 **$0.06 is the estimate for the in-region work** before tax and credits.
 Include outbound data transfer for the operator's S3 readback when pricing a run.
+Before approving another engine, price its actual measured archive size,
+check its startup deadline on the selected AMI and assign a fresh ceiling
+and cleanup window. Tear down one pilot before staging the next engine.
 [EC2](https://aws.amazon.com/ec2/instance-types/t3/),
 [EBS](https://aws.amazon.com/ebs/pricing/),
 [PrivateLink](https://aws.amazon.com/privatelink/pricing/),

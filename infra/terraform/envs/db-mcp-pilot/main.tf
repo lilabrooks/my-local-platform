@@ -22,6 +22,15 @@ variable "operator_arn" {
     error_message = "Supply one explicit commercial-partition IAM principal ARN."
   }
 }
+variable "pilot_engine" {
+  description = "One private synthetic engine per deployment. Use the same selection for packaging and verification."
+  type        = string
+  default     = "mysql"
+  validation {
+    condition     = contains(["mysql", "postgres", "mongodb"], var.pilot_engine)
+    error_message = "Select mysql, postgres or mongodb."
+  }
+}
 variable "router_zip" {
   description = "Path to the locally qualified Linux arm64 Lambda ZIP."
   type        = string
@@ -121,6 +130,7 @@ resource "aws_lambda_function" "router" {
   environment {
     variables = {
       PILOT_ACCOUNT    = local.account
+      PILOT_ENGINE     = var.pilot_engine
       READER_ROLE_ID   = aws_iam_role.caller["reader"].unique_id
       OBSERVER_ROLE_ID = aws_iam_role.caller["observer"].unique_id
       EXECUTOR_ARN     = var.hourly == null ? "" : local.executor_arn

@@ -42,7 +42,11 @@ func main() {
 			return out.Payload, nil
 		}
 	}
-	router, err := pilot.NewRouter(tools, os.Getenv("PILOT_ACCOUNT"), os.Getenv("READER_ROLE_ID"), os.Getenv("OBSERVER_ROLE_ID"), invoke, os.Stdout)
+	engine, err := pilot.ParseEngine(os.Getenv("PILOT_ENGINE"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	router, err := pilot.NewRouter(tools, engine, os.Getenv("PILOT_ACCOUNT"), os.Getenv("READER_ROLE_ID"), os.Getenv("OBSERVER_ROLE_ID"), invoke, os.Stdout)
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -162,7 +162,11 @@ jobs:
           cache-dependency-path: services/db-mcp/go.sum
       - run: make db-mcp-test
       - run: make db-mcp-demo
-      - run: make db-mcp-pilot-test
+      - name: Rehearse signed reads against each packaged private fixture
+        run: |
+          for engine in mysql postgres mongodb; do
+            PILOT_ENGINE="$engine" make db-mcp-pilot-test
+          done
       - if: always()
         run: make db-mcp-down
 

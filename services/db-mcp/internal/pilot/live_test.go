@@ -5,7 +5,6 @@ package pilot
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,6 +23,11 @@ func liveProfileEnv(profile string) []string {
 
 // This opt-in test uses a deployed candidate. It does not provision resources.
 func TestLivePilot(t *testing.T) {
+	engine, err := ParseEngine(os.Getenv("PILOT_ENGINE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tool, args, _ := fixtureRead(engine)
 	phase := os.Getenv("PILOT_PHASE")
 	endpoint := os.Getenv("PILOT_URL")
 	operator := os.Getenv("PILOT_OPERATOR_PROFILE")
@@ -72,7 +76,7 @@ func TestLivePilot(t *testing.T) {
 			}
 			if role == "reader" {
 				target, ok := targets[0].(map[string]any)
-				if !ok || target["target"] != TargetName {
+				if !ok || target["target"] != engine.Target() || target["engine"] != string(engine) {
 					t.Fatal("reader discovered the wrong target")
 				}
 			}
@@ -83,21 +87,18 @@ func TestLivePilot(t *testing.T) {
 			case phase == "identity":
 				readOutcome = "unavailable"
 			}
-			read := toolCall(t, session, "run_sql", countArgs, readOutcome)
+			read := toolCall(t, session, tool, args, readOutcome)
 			if role == "reader" && phase == "identity" && read["message"] != "The private database executor is unavailable." {
 				t.Fatal("identity-stage reader did not report its unconfigured executor")
 			}
-			if readOutcome == "ok" {
-				rows, _ := json.Marshal(read["rows"])
-				if string(rows) != "[[32]]" {
-					t.Fatal("private reader failed the known count")
-				}
+			if readOutcome == "ok" && !hasKnownCount(engine, read) {
+				t.Fatal("private reader failed the known count")
 			}
 			expected = append(expected,
 				auditEvent{RequestID: identity["request_id"].(string), Caller: arn, Operation: "whoami", Outcome: "ok"},
 				auditEvent{RequestID: discovery["request_id"].(string), Caller: arn, Operation: "list_targets", Outcome: "ok"},
-				auditEvent{RequestID: read["request_id"].(string), Caller: arn, Operation: "run_sql", Outcome: readOutcome})
-			t.Logf("audit request IDs: whoami=%s list_targets=%s run_sql=%s", identity["request_id"], discovery["request_id"], read["request_id"])
+				auditEvent{RequestID: read["request_id"].(string), Caller: arn, Operation: tool, Outcome: readOutcome})
+			t.Logf("audit request IDs: whoami=%s list_targets=%s %s=%s", identity["request_id"], discovery["request_id"], tool, read["request_id"])
 			names := []string{"mlp-db-mcp-router"}
 			if phase == "hourly" {
 				names = append(names, "mlp-db-mcp-executor")
