@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Used by both the local signed rehearsal and the opt-in AWS verifier.
@@ -28,6 +31,81 @@ func hasFixtureCount(engine Engine, body map[string]any, want int) bool {
 	}
 	rows, _ := json.Marshal(body["rows"])
 	return string(rows) == fmt.Sprintf("[[%d]]", want)
+}
+
+type fixtureSample struct {
+	label  string
+	where  string
+	filter map[string]any
+	want   int
+}
+
+// The ready count is checked separately for both profiles, including the denied observer call.
+func datasetSamples(profile string) ([]fixtureSample, error) {
+	switch profile {
+	case "canonical":
+		return []fixtureSample{{"total", "", nil, 64}}, nil
+	case "expanded":
+		return []fixtureSample{
+			{"total", "", nil, 131136},
+			{"appended", " WHERE state='scale'", map[string]any{"state": "scale"}, 131072},
+			{"scale-07", " WHERE station='scale-07'", map[string]any{"station": "scale-07"}, 8192},
+			{"sequence 81", " WHERE sequence_no=81", map[string]any{"sequence_no": 81}, 1},
+		}, nil
+	default:
+		return nil, fmt.Errorf("select the canonical or expanded dataset explicitly")
+	}
+}
+
+func (s fixtureSample) read(t *testing.T, engine Engine, reader *mcp.ClientSession, tool string) string {
+	t.Helper()
+	args := map[string]any{"target": engine.Target(), "database": "meter_demo"}
+	if engine == MongoDB {
+		args["collection"] = "readings"
+		if s.filter != nil {
+			args["filter"] = s.filter
+		}
+	} else {
+		args["sql"] = "SELECT COUNT(*) FROM readings" + s.where
+	}
+	payload, err := json.Marshal(args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	result := toolCall(t, reader, tool, string(payload), "ok")
+	elapsed := time.Since(start)
+	if !hasFixtureCount(engine, result, s.want) {
+		t.Fatalf("%s: expected count %d", s.label, s.want)
+	}
+	id := result["request_id"].(string)
+	t.Logf("signed %s count = %d, request_id=%s client_elapsed=%s", s.label, s.want, id, elapsed)
+	return id
+}
+
+func TestDatasetProfile(t *testing.T) {
+	for _, invalid := range []string{"", "scale", "other"} {
+		if _, err := datasetSamples(invalid); err == nil {
+			t.Fatalf("accepted %q", invalid)
+		}
+	}
+	for profile, total := range map[string]int{"canonical": 64, "expanded": 131136} {
+		samples, err := datasetSamples(profile)
+		if err != nil || len(samples) == 0 || samples[0].want != total {
+			t.Fatalf("incorrect total for %s", profile)
+		}
+		for _, engine := range []Engine{MySQL, Postgres, MongoDB} {
+			for _, candidateCount := range []int{64, 131136} {
+				body := map[string]any{"rows": [][]int{{candidateCount}}}
+				if engine == MongoDB {
+					body = map[string]any{"count": float64(candidateCount)}
+				}
+				if hasFixtureCount(engine, body, samples[0].want) != (candidateCount == total) {
+					t.Fatalf("%s/%s accepted the wrong population", engine, profile)
+				}
+			}
+		}
+	}
 }
 
 func TestPilotEngineSelection(t *testing.T) {

@@ -16,6 +16,19 @@ variable "engine" {
     error_message = "Select mysql, postgres or mongodb."
   }
 }
+variable "dataset" {
+  type    = string
+  default = "canonical"
+}
+variable "seed_revision" { type = string }
+variable "startup_minutes" {
+  type    = number
+  default = 8
+}
+variable "volume_gib" {
+  type    = number
+  default = 30
+}
 variable "reader_role" { type = string }
 variable "ami_id" { type = string }
 variable "availability_zone_id" { type = string }
@@ -188,13 +201,14 @@ resource "aws_instance" "fixture" {
   root_block_device {
     encrypted             = true
     volume_type           = "gp3"
-    volume_size           = 30
+    volume_size           = var.volume_gib
     delete_on_termination = true
   }
   user_data_replace_on_change = true
   user_data = templatefile("${path.module}/seed.sh.tftpl", {
     bucket        = var.bucket, key = var.object_key, version_b64 = base64encode(var.version_id),
-    bundle_sha256 = var.bundle_sha256, secret = aws_secretsmanager_secret.reader.arn, ip = local.ip, engine = var.engine, port = local.port
+    bundle_sha256 = var.bundle_sha256, secret = aws_secretsmanager_secret.reader.name, ip = local.ip, engine = var.engine, port = local.port,
+    dataset       = var.dataset, seed_revision = var.seed_revision, startup_minutes = var.startup_minutes
   })
   tags = { Name = "${local.name}-${var.engine}" }
   depends_on = [aws_iam_role_policy.fixture, aws_vpc_security_group_egress_rule.s3, aws_vpc_endpoint.secret,
@@ -223,7 +237,8 @@ resource "aws_iam_role_policy" "executor" {
 locals {
   executor_environment = merge({
     PILOT_ACCOUNT = var.account, READER_ROLE_ID = var.reader_role,
-    PILOT_ENGINE  = var.engine, DATABASE_HOST = local.ip, READER_SECRET_ARN = aws_secretsmanager_secret.reader.arn
+    PILOT_ENGINE  = var.engine, DATABASE_HOST = local.ip, READER_SECRET_ID = aws_secretsmanager_secret.reader.name,
+    PILOT_DATASET = var.dataset, PILOT_SEED_REVISION = var.seed_revision
   }, var.engine == "mysql" ? { MYSQL_HOST = local.ip } : {})
 }
 
@@ -247,4 +262,8 @@ resource "aws_lambda_function" "executor" {
 
 output "pilot_engine" {
   value = local.executor_environment.PILOT_ENGINE
+}
+
+output "pilot_profile" {
+  value = [local.executor_environment.PILOT_DATASET, local.executor_environment.PILOT_SEED_REVISION]
 }

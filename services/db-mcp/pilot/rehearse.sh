@@ -10,16 +10,20 @@ case "$engine" in
   mongodb) port=27017 ;;
   *) echo "PILOT_ENGINE must be mysql, postgres or mongodb" >&2; exit 2 ;;
 esac
+dataset=${PILOT_DATASET-canonical}
+case "$dataset" in canonical|expanded) ;; *) echo "select canonical or expanded" >&2; exit 2 ;; esac
+failure_checks=${PILOT_SEED_FAILURES-0}
+case "$dataset/$failure_checks" in */0|expanded/1) ;; *) echo "seed failure rehearsal requires an expanded candidate" >&2; exit 2 ;; esac
 scale=${PILOT_LOCAL_SCALE-0}
 case "$scale" in
-  0) ;;
-  1)
+  0|1) ;;
+  *) echo "PILOT_LOCAL_SCALE must be 0 or 1" >&2; exit 2 ;;
+esac
+if [[ $scale == 1 || $dataset == expanded ]]; then
     endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
     [[ $endpoint == unix://* && ${DOCKER_HOST:-unix://} == unix://* ]] ||
       { echo "the scale rehearsal requires a local Docker socket" >&2; exit 2; }
-    ;;
-  *) echo "PILOT_LOCAL_SCALE must be 0 or 1" >&2; exit 2 ;;
-esac
+fi
 work=$(mktemp -d)
 work=$(cd "$work" && pwd -P)
 name="mlp-db-mcp-test-$(openssl rand -hex 8)"
@@ -56,9 +60,15 @@ if [[ $# == 0 ]]; then
 else
   artifacts=$(cd "$1" && pwd -P)
 fi
+(cd "$artifacts" && shasum -a 256 -c SHA256SUMS)
 cd "$work"
 echo "Rehearsing $engine fixture.tar ($(wc -c < "$artifacts/fixture.tar" | tr -d ' ') bytes)"
 tar -xf "$artifacts/fixture.tar"
+revision=$(shasum -a 256 seed-checksums | cut -d' ' -f1)
+[[ $(cat pilot-profile) == "$engine $dataset $revision" ]]
+shasum -a 256 -c seed-checksums
+for zip in router executor; do unzip -p "$artifacts/$zip.zip" pilot-profile | cmp - pilot-profile; done
+if [[ $dataset == canonical ]]; then [[ ! -e seed-expanded.sh ]]; else [[ -f seed-expanded.sh ]]; fi
 ca="$engine-ca.pem"
 unzip -p "$artifacts/executor.zip" "$ca" | cmp - "$ca"
 openssl verify -CAfile "$ca" server-cert.pem >/dev/null
@@ -72,6 +82,7 @@ docker image load --input "$engine.tar" >/dev/null
 fixture_args=("$image" "$name" "127.0.0.1::$port" "$work/credentials")
 if [[ $engine == postgres ]]; then fixture_args+=(--check-restart); fi
 bash "$engine-container.sh" "${fixture_args[@]}"
+bash ./prepare-dataset.sh "$engine" "$name" canonical
 binding=$(docker port "$name" "$port/tcp")
 [[ $binding == 127.0.0.1:* ]]
 export PILOT_TEST_PORT=${binding##*:} PILOT_TEST_CA="$work/$ca" PILOT_TEST_READER="$work/credentials/reader"
@@ -102,7 +113,13 @@ check_compiled() {
     "$name" "$dir/pilot.test" -test.v -test.run '^TestPackagedPilot$' -test.timeout 2m
 }
 check_compiled canonical
-if [[ $scale == 1 ]]; then
+if [[ $dataset == expanded ]]; then
+  if [[ $failure_checks == 1 ]]; then bash "$root/services/db-mcp/pilot/rehearse-seed-failures.sh" "$engine" "$name" interrupt; fi
+  TIMEFORMAT="native qualification seconds=%3R"
+  time bash ./prepare-dataset.sh "$engine" "$name" expanded
+  check_compiled expanded
+  bash "$root/services/db-mcp/pilot/rehearse-seed-failures.sh" "$engine" "$name" duplicate
+elif [[ $scale == 1 ]]; then
   bash "$root/services/db-mcp/pilot/local-scale.sh" "$engine" "$name"
-  check_compiled scale
+  check_compiled expanded
 fi

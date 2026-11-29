@@ -14,6 +14,8 @@ case "$engine" in
   mongodb) repo=mongo; seed=mongo/10-meter.js ;;
   *) echo "PILOT_ENGINE must be mysql, postgres or mongodb" >&2; exit 2 ;;
 esac
+dataset=${PILOT_DATASET-canonical}
+case "$dataset" in canonical|expanded) ;; *) echo "select canonical or expanded" >&2; exit 2 ;; esac
 mkdir -m 700 "$out"
 out=$(cd "$out" && pwd)
 tmp=$(mktemp -d "$out/.build.XXXXXX")
@@ -24,12 +26,24 @@ cleanup() {
 }
 trap cleanup EXIT
 cd "$tmp"
+scripts="$root/services/db-mcp/pilot"
+seed_files=("${seed##*/}" "$engine-container.sh" native-counts.sh prepare-dataset.sh)
+cp "$root/local/bootstrap/db-mcp/$seed" .
+for script in "${seed_files[@]:1}"; do cp "$scripts/$script" .; done
+if [[ $dataset == expanded ]]; then
+  cp "$scripts/seed-expanded.sh" .
+  seed_files+=(seed-expanded.sh)
+fi
+shasum -a 256 "${seed_files[@]}" >seed-checksums
+seed_revision=$(shasum -a 256 seed-checksums | cut -d' ' -f1)
+printf '%s %s %s\n' "$engine" "$dataset" "$seed_revision" >pilot-profile
+TZ=UTC touch -t 198001020000 pilot-profile
 package() {
   CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go -C "$root/services/db-mcp" build -tags lambda.norpc -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -o "$tmp/bootstrap" "./cmd/db-mcp-$1"
   chmod 0755 bootstrap
   TZ=UTC touch -t 198001020000 bootstrap
   shift
-  TZ=UTC zip -Xq "$zip_path" bootstrap "$@"
+  TZ=UTC zip -Xq "$zip_path" bootstrap pilot-profile "$@"
 }
 zip_path="$out/router.zip"
 package router
@@ -51,8 +65,7 @@ if [[ $mode == hourly ]]; then
   TZ=UTC touch -t 198001020000 "$ca"
   zip_path="$out/executor.zip"
   package executor "$ca"
-  cp "$root/local/bootstrap/db-mcp/$seed" "$root/services/db-mcp/pilot/$engine-container.sh" .
-  tar -cf "$out/fixture.tar" "$engine.tar" image-tag "$ca" server-cert.pem server-key.pem "${seed##*/}" "$engine-container.sh"
+  tar -cf "$out/fixture.tar" "$engine.tar" image-tag "$ca" server-cert.pem server-key.pem pilot-profile seed-checksums "${seed_files[@]}"
 fi
 cd "$out"
 if [[ $mode == hourly ]]; then

@@ -31,6 +31,22 @@ variable "pilot_engine" {
     error_message = "Select mysql, postgres or mongodb."
   }
 }
+variable "pilot_dataset" {
+  type    = string
+  default = "canonical"
+  validation {
+    condition     = contains(["canonical", "expanded"], var.pilot_dataset)
+    error_message = "Select canonical or expanded."
+  }
+}
+variable "pilot_seed_revision" {
+  description = "Reviewed SHA-256 of the seed manifest for the approved engine and dataset."
+  type        = string
+  validation {
+    condition     = can(regex("^[a-f0-9]{64}$", var.pilot_seed_revision))
+    error_message = "Supply the qualified seed manifest SHA-256."
+  }
+}
 variable "router_zip" {
   description = "Path to the locally qualified Linux arm64 Lambda ZIP."
   type        = string
@@ -46,8 +62,12 @@ variable "fixture_bundle" {
 }
 variable "hourly" {
   description = "Separately approved private database session. Null runs only the signed identity stage."
-  type        = object({ ami_id = string, availability_zone_id = string, executor_zip = string })
+  type        = object({ ami_id = string, availability_zone_id = string, executor_zip = string, startup_minutes = optional(number, 8), volume_gib = optional(number, 30) })
   default     = null
+  validation {
+    condition     = var.hourly == null ? true : alltrue([for n in [var.hourly.startup_minutes, var.hourly.volume_gib] : n > 0 && n == floor(n)])
+    error_message = "Use positive whole GiB and minutes for the approved fixture."
+  }
   validation {
     condition     = var.hourly == null ? true : can(regex("^ami-[a-f0-9]{17}$", var.hourly.ami_id))
     error_message = "Pin a regional ECS-optimized AL2023 x86_64 AMI."
@@ -119,11 +139,13 @@ resource "aws_iam_role_policy" "router" {
 }
 locals {
   router_environment = {
-    PILOT_ACCOUNT    = local.account
-    PILOT_ENGINE     = var.pilot_engine
-    READER_ROLE_ID   = aws_iam_role.caller["reader"].unique_id
-    OBSERVER_ROLE_ID = aws_iam_role.caller["observer"].unique_id
-    EXECUTOR_ARN     = var.hourly == null ? "" : local.executor_arn
+    PILOT_ACCOUNT       = local.account
+    PILOT_ENGINE        = var.pilot_engine
+    PILOT_DATASET       = var.pilot_dataset
+    PILOT_SEED_REVISION = var.pilot_seed_revision
+    READER_ROLE_ID      = aws_iam_role.caller["reader"].unique_id
+    OBSERVER_ROLE_ID    = aws_iam_role.caller["observer"].unique_id
+    EXECUTOR_ARN        = var.hourly == null ? "" : local.executor_arn
   }
 }
 
@@ -154,4 +176,11 @@ output "caller_roles" {
 output "pilot_engines" {
   description = "Planned Lambda engine selections, available even while generated role IDs or the secret ARN are unknown."
   value       = { router = local.router_environment.PILOT_ENGINE, executor = one(module.hourly[*].pilot_engine) }
+}
+
+output "pilot_profiles" {
+  value = {
+    router   = [local.router_environment.PILOT_DATASET, local.router_environment.PILOT_SEED_REVISION]
+    executor = one(module.hourly[*].pilot_profile)
+  }
 }

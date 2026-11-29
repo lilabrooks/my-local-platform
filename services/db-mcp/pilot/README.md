@@ -15,15 +15,15 @@ for each engine. Confirm teardown before staging the next one.
 
 | Engine | Reader target | Private port | Required signed result | Live receipt for this candidate |
 |---|---|---:|---|---|
-| MySQL | `pilot-mysql` | 3306 | `run_sql` returns `[[32]]` | Pending |
-| PostgreSQL | `pilot-postgres` | 5432 | `run_sql` returns `[[32]]` | Pending |
-| Self-hosted MongoDB | `pilot-mongodb` | 27017 | `mongo_count` returns `32` | Pending |
+| MySQL | `pilot-mysql` | 3306 | `run_sql` counts 64 total and 32 ready | Pending |
+| PostgreSQL | `pilot-postgres` | 5432 | `run_sql` counts 64 total and 32 ready | Pending |
+| Self-hosted MongoDB | `pilot-mongodb` | 27017 | `mongo_count` counts 64 total and 32 ready | Pending |
 
 Complete each row with a dated receipt that names the commit and artifact
 hashes. Verify the reader discovers only the listed target and gets the
-expected count. The observer must discover zero targets and receive
+profile's counts. The observer must discover zero targets and receive
 `denied` when it names the same target. Match both calls to the router
-audit and only the reader's call to the executor audit. Reconcile empty
+audit and every permitted database call to the executor audit. Reconcile empty
 Terraform state with the service-native AWS inventory. Those three receipts
 complete the 64-record stage. The [larger signed AWS run](#larger-signed-aws-run)
 has its own packages, approvals and per-engine receipts.
@@ -50,7 +50,9 @@ Both paths check the count and the observer and cross-target denials. Each
 rejects an unrelated CA, recovers 32 with the trusted CA, then rejects a
 wrong hostname on the same reachable database and recovers 32 when the
 certified address is restored. The fixture checks private file permissions.
-The PostgreSQL rehearsal also checks the server environment after restart.
+PostgreSQL checks the server environment after restart. MySQL creates the reader
+in a one-time initializer and verifies that its password value is absent from
+`mysqld`. The pinned entrypoint still exports the fixture owner's password.
 Teardown verifies the container, its volumes and the temporary files.
 [Local results and AWS evidence limits](../validation/2026-11-29-signed-pilot-engines.md)
 · [TLS recovery and credential checks](../validation/2026-11-29-pilot-tls-and-fixture-credentials.md)
@@ -72,8 +74,8 @@ owner appends 131,072 records behind the same reader view. A fresh native
 reader and the compiled signed client check 131,136 total, 32 ready, 131,072
 in the added cohort, 8,192 at station `scale-07` and one with sequence 81.
 The observer and the database reader keep their existing grants. The larger
-cohort lives in that run's temporary volume. The AWS package contains the
-64-record bootstrap. The expanded AWS deployment is planned for each engine.
+cohort lives in that run's temporary volume. This local option uses the canonical package. The separate expanded package includes the
+owner loader and is the candidate used for the planned AWS runs.
 [Larger local results](../validation/2026-11-29-signed-local-scale.md) ·
 [Larger signed AWS run](#larger-signed-aws-run) ·
 [AWS qualification issue](https://github.com/lilabrooks/my-local-platform/issues/196)
@@ -89,11 +91,11 @@ router recovers from a failed audit of that denial, it records
 and `outcome`. [Audit failures and recovery](../README.md#when-the-audit-destination-stops-reading)
 
 `make db-mcp-test` covers role/session handling, target-scoped tools and the
-audit verifier with delayed, missing and unexpected log records. Nine Terraform
+audit verifier with delayed, missing and unexpected log records. Ten Terraform
 mock plans check identity, package staging, hourly dispatch, private dependencies
 and Availability Zone restrictions. They exercise the default MySQL configuration,
 PostgreSQL and MongoDB ports and bootstrap commands, and rejection of an unknown
-engine. Run `make terraform-check` for these and the existing platform stacks.
+engine or dataset profile. Run `make terraform-check` for these and the existing platform stacks.
 
 ## What the two roles can do
 
@@ -125,10 +127,12 @@ the signed verifier. Start with `mysql`. Repeat with `postgres` and then
 
 ```sh
 export PILOT_ENGINE=mysql
-export TF_VAR_pilot_engine="$PILOT_ENGINE"
-candidate_dir="$HOME/db-mcp-pilot-candidate-$PILOT_ENGINE"
+export PILOT_DATASET=canonical
+candidate_dir="$HOME/db-mcp-pilot-candidate-$PILOT_ENGINE-$PILOT_DATASET"
+export PILOT_CANDIDATE="$candidate_dir"
 bash services/db-mcp/pilot/package.sh hourly "$candidate_dir"
 bash services/db-mcp/pilot/rehearse.sh "$candidate_dir"
+unzip -p "$candidate_dir/router.zip" pilot-profile
 make db-mcp-build
 ```
 
@@ -144,7 +148,7 @@ Use `package.sh identity` when preparing only the router.
 | Build checkout | The Go module pins pgx v5.13.0, MySQL driver v1.11.0, MongoDB driver v2.10.1 and Lambda Go v1.55.1. Terraform locks the AWS provider. The ZIPs contain an executable named `bootstrap` for `provided.al2023`. | Operator retires private local artifacts. |
 | IAM and Lambda | Two roles trust the specified operator. The router gets immutable role IDs and no DB credentials. Both profiles must return their own STS ARN through signed `whoami`. | Pilot Terraform state owns the roles, policies, functions, URL and log groups. |
 | Optional package stage | Private versioned S3 object holds the selected pinned amd64 image, seed and TLS leaf. Bucket policy restricts reads to the operator and fixture role. EC2 fetches the exact version through an S3 gateway endpoint and verifies its SHA-256 before loading the image. | Pilot bucket is dedicated to this run. Teardown includes versions and delete markers. |
-| Hourly compute | Resolve the regional recommended x86_64 ECS-optimized AL2023 AMI and record its image ID, name, owner and Docker version. Check the selected image supplies Docker, AWS CLI, OpenSSL, tar and sha256sum. Its systemd seed job runs after Docker and cloud-init. First useful signal is the fixture-ready line on the EC2 console. | Pilot state owns one `t3.small`, its encrypted 30 GiB gp3 root volume and instance profile. |
+| Hourly compute | Resolve the regional recommended x86_64 ECS-optimized AL2023 AMI and record its image ID, name, owner and Docker version. Check the selected image supplies Docker, AWS CLI, OpenSSL, tar and sha256sum. Its systemd seed job runs after Docker and cloud-init. First useful signal is the fixture-ready line on the EC2 console. | Pilot state owns one `t3.small`, its encrypted gp3 root volume (30 GiB by default) and instance profile. |
 | Private database and reader | Fixture generates both passwords on the host. After TLS, count and grant checks it writes the reader password to Secrets Manager. Only the executor role can get the current value within the runtime roles. Its ZIP carries the selected engine's CA. One interface endpoint serves Secrets Manager. Security groups allow the executor to reach that engine's single port in one VPC and AZ. | Pilot state owns the VPC, two private subnets, security groups, endpoints and secret. Track Lambda-managed network interfaces until deletion. |
 
 The local demo and the hourly fixture use the digest pinned in the
@@ -156,7 +160,7 @@ and [ECS service startup ordering](https://docs.aws.amazon.com/AmazonECS/latest/
 
 ## Check the saved plan for the approved engine
 
-The [live plan checker](https://github.com/lilabrooks/my-local-platform/blob/9444858cfd6ae2736ad81d1e2ff78e8a565fbef5/scripts/check-db-mcp-pilot-plan.py)
+The [live plan checker](https://github.com/lilabrooks/my-local-platform/blob/main/scripts/check-db-mcp-pilot-plan.py)
 needs Python 3.11 or later, Terraform and the reviewed upstream checkout
 containing both `scripts/` and the pilot Terraform module.
 Run these commands from that checkout for each phase, including after a shell
@@ -165,9 +169,15 @@ first row, MySQL. For the other rows use `postgres` or `mongodb`. In a new
 shell, also restore the operator profile and approved private Terraform inputs.
 
 ```sh
-approved_engine=mysql
+# Restore these four values from the approval, including the complete time through teardown.
+: "${approved_engine:?}" "${approved_dataset:?}" "${approved_seed_revision:?}" "${approved_window_minutes:?}"
+export PILOT_ENGINE="$approved_engine" PILOT_DATASET="$approved_dataset"
+export PILOT_SEED_REVISION="$approved_seed_revision"
+export TF_VAR_pilot_engine="$PILOT_ENGINE" TF_VAR_pilot_dataset="$PILOT_DATASET"
+export TF_VAR_pilot_seed_revision="$PILOT_SEED_REVISION"
 phase=identity
-candidate_dir="$HOME/db-mcp-pilot-candidate-$approved_engine"
+candidate_dir="$HOME/db-mcp-pilot-candidate-$approved_engine-$approved_dataset"
+export PILOT_CANDIDATE="$candidate_dir"
 pilot_stack=infra/terraform/envs/db-mcp-pilot
 plan_file="$candidate_dir/$phase.tfplan"
 ```
@@ -179,23 +189,20 @@ inputs with the executor ZIP's absolute path. Keep plan files private.
 
 ```sh
 terraform -chdir="$pilot_stack" plan -var "pilot_engine=$approved_engine" -out="$plan_file"
-python3 scripts/check-db-mcp-pilot-plan.py "$approved_engine" "$phase" "$candidate_dir" "$plan_file"
+python3 scripts/check-db-mcp-pilot-plan.py "$approved_engine" "$phase" "$candidate_dir" "$plan_file" \
+  --dataset "$approved_dataset" --seed-revision "$approved_seed_revision" --window-minutes "$approved_window_minutes"
 ```
 
-The checker rehashes the packaged files and compares them with `SHA256SUMS`.
-For a full candidate, it checks the engine-specific archive members and matches
-the CA to the executor ZIP. It checks the saved engine, Lambda engine inputs
-and code hashes, and any staged S3 object's hash and key. A pending role ID or
-secret ARN can hide a whole environment map in AWS's plan. The nonsecret
-`pilot_engines` output exposes the engine from the exact Terraform map
-assigned to each Lambda. The checker also compares the rendered environment
-whenever it is visible. An hourly plan has to
-reuse the staged object version and select the engine's port in both directions.
-The EC2 bootstrap can be unknown in a first hourly plan because the new reader
-secret's ARN is pending. The receipt identifies this case. The mocked plans
-exercise the same template with a known ARN and check its engine command. If
-Terraform has rendered the bootstrap, the checker verifies its image, command
-and port directly.
+The checker matches the selected engine, profile and seed revision against the
+reviewed seed files, the packaged Lambda ZIPs, the fixture and the saved plan.
+A full candidate must have matching CAs and enough certificate life for the
+approved window. The initial router plan may withhold its environment until IAM
+assigns role IDs. Its outputs come from the same inputs as the Lambda. The
+hourly plan must show both environments, the saved bootstrap, private port,
+instance disk and startup timeout. The bootstrap fetches the previously staged
+S3 object version, checks its digest and verifies native counts before publishing
+the reader secret. The bootstrap and executor use the secret's fixed name for
+lookup. IAM and endpoint policies scope access to its exact ARN.
 
 Keep the successful receipt with the earlier hashes, approval and saved plan.
 A mismatch requires correcting the inputs and saving and checking a new plan
@@ -222,14 +229,15 @@ before provisioning. The checker runs `terraform show` on the saved file.
    the private package bucket and object. Leave `hourly` null at this stage.
    Run the [saved-plan check](#check-the-saved-plan-for-the-approved-engine)
    for the approved engine. Apply the checked plan under the staging approval.
-   [Pilot Terraform root](https://github.com/lilabrooks/my-local-platform/tree/9444858cfd6ae2736ad81d1e2ff78e8a565fbef5/infra/terraform/envs/db-mcp-pilot)
+   [Pilot Terraform root](https://github.com/lilabrooks/my-local-platform/tree/main/infra/terraform/envs/db-mcp-pilot)
 3. Use the two returned role ARNs in separate named AWS profiles with the
    approved source profile. Set a distinct, fixed `role_session_name` in
    each so the CLI and Go SDK report the same session ARN. Export
    `PILOT_READER_PROFILE`, `PILOT_OBSERVER_PROFILE` and `PILOT_URL` from
    this deployment. The operator needs `logs:FilterLogEvents` on the router
    log group and, in the hourly phase, the executor log group. The two caller
-   profiles keep their existing permissions. Run the bounded check below.
+   profiles keep their existing permissions. The operator also reads the configuration
+   of each deployed pilot Lambda to compare its code SHA and profile with the candidate. Run the bounded check below.
    The live verifier requires
    actual AWS access denial on direct invocation, both signed identities,
    the reader's granted target, empty observer discovery and denial on a
@@ -240,7 +248,8 @@ PILOT_ENGINE="$approved_engine" MLP_USE_REAL_AWS=1 PILOT_PHASE=identity go -C se
   -tags=awspilot -count=1 -timeout=3m -v -run '^TestLivePilot$' ./internal/pilot
 ```
 
-The verifier requires an explicit `PILOT_ENGINE`. Its signed reader discovery
+The verifier requires the explicit engine, dataset, seed revision and candidate directory
+set above. Its signed reader discovery
 line records the engine and target returned by the deployed router. The
 verifier queries CloudWatch with the operator profile and the six
 returned request IDs. Allow up to 75 seconds for delivery. Each router
@@ -332,13 +341,15 @@ balance before approval. AWS budget notifications are delayed.
 
 Poll status about once a minute. Check instance status and Lambda state as
 soon as each exists. Check the EC2 console for the fixture-ready or failed
-line. This job has an eight-minute startup deadline. Begin cleanup if proof
+line. The default startup deadline is eight minutes. Use the approved
+`hourly.startup_minutes` and `hourly.volume_gib` from the saved plan. Begin cleanup if proof
 cannot start by the approved cutoff (minute 20 in the November 28 run).
 Run the same signed command with `PILOT_PHASE=hourly` and the approved engine.
-Require the signed count of 32 and direct denial on *both* functions for
-*both* roles. The verifier also queries the executor group with all six IDs.
-It requires the reader's query and checks again five seconds after both
-groups show complete delivery. An executor record for the observer or a
+Require both canonical counts or the five expanded counts and the bounded station
+and point repeats. Both roles must receive direct-invoke denial on both functions.
+The identity stage checks six router requests. Canonical hourly checks seven
+router and two executor IDs. Expanded hourly checks twelve router and seven
+executor IDs. It checks again five seconds after complete delivery. An executor record for the observer or a
 discovery call fails the check. Record this bounded observation before
 destroying the one-day log groups. Stop on a confirmed missing prerequisite, wrong identity,
 wrong result, unexpected grant, or a missed deadline.
@@ -411,8 +422,8 @@ were still pending. [AWS Budgets updates](https://docs.aws.amazon.com/cost-manag
 
 **Status, November 29, 2026.** A separate live run with 131,072 additional
 readings is planned for each of MySQL, PostgreSQL and self-hosted MongoDB.
-Only the local rehearsal has run at this size. The current AWS package
-starts with 64 records. [Local larger-fixture evidence and CI](https://github.com/lilabrooks/my-local-platform/pull/228)
+The packager can now select either fixture. Fresh canonical and expanded AWS
+receipts are pending for all three engines. [Local larger-fixture evidence and CI](https://github.com/lilabrooks/my-local-platform/pull/228)
 · [AWS qualification issue](https://github.com/lilabrooks/my-local-platform/issues/196)
 
 Use two disposable deployments per engine on one reviewed commit. Tear down
@@ -421,28 +432,31 @@ deployment, the private EC2 bootstrap verifies the original 64 natively and
 appends 131,072 records as the fixture owner before publishing readiness.
 The MCP keeps its existing reader grant, secret and private route.
 
-Before requesting AWS staging for the expanded deployment:
+Before requesting AWS staging for an expanded deployment:
 
-1. Package an explicitly selected expanded profile for the chosen engine.
-   Share the deterministic seed definition with the local rehearsal and
-   generate records inside EC2. Keep the local Docker-only wrapper local.
-   Have the verifier compare the intended engine, dataset profile and seed
-   revision with the qualified archive, executor digest and saved plan.
-   Reject a missing or mismatched profile before provisioning. Prove the
-   canonical package still contains the 64-record bootstrap.
-2. Rehearse the exact expanded archive locally. Verify the owner can load
-   all records with the packaged engine and the native reader can only query
-   its approved view. An interrupted or duplicate load must fail readiness
-   or recover to the exact expected counts. Record seed duration and peak
-   disk use, including indexes, logs and temporary space. Use those results
-   to choose the EC2 disk size and separate startup and proof deadlines.
-3. Set a fresh budget and cleanup window for each deployment. For a first
-   estimate, three additional one-hour runs at the current configuration
-   use the runbook's US$0.06 in-region allowance per engine, about US$0.18
-   together before operator download charges, tax or retries. Reprice the
-   measured archive sizes, actual instance and disk, endpoint hours and
+1. From the clean reviewed commit, repeat **Prepare the candidate** with
+   `PILOT_DATASET=expanded`. Record the engine, profile, seed manifest SHA and
+   three artifact hashes. The canonical package contains the original fixture.
+   Only the expanded package carries the private owner loader.
+2. Rehearse the exact archive twice on a local Docker socket. The first run
+   measures a clean fixture. In a separate, fresh fixture the second run
+   interrupts the load, checks recovery, and attempts a duplicate. SQL rolls
+   back the failing statement or transaction. MongoDB retains the first 1,024
+   additional documents and refuses readiness on retry until the fixture owner
+   clears the partial load. Both runs check all candidate counts and cleanup.
+
+```sh
+PILOT_DATASET=expanded bash services/db-mcp/pilot/rehearse.sh "$candidate_dir"
+PILOT_DATASET=expanded PILOT_SEED_FAILURES=1 bash services/db-mcp/pilot/rehearse.sh "$candidate_dir"
+```
+
+Set a fresh budget and cleanup window for each deployment. For a first
+estimate, three additional one-hour runs at the current configuration
+use the runbook's US$0.06 in-region allowance per engine, about US$0.18
+together before operator download charges, tax or retries. Reprice the
+measured archive sizes, actual instance and disk, endpoint hours and
    available outbound allowance before approval. Preserve the teardown
-   reserve. [Hourly pricing and controls](#hourly-run-and-cost)
+reserve. [Hourly pricing and controls](#hourly-run-and-cost)
 
 For each expanded live receipt, compare the native reader with the compiled
 signed client on the same view. Require **131,136 total**, **32 ready**,
@@ -462,4 +476,35 @@ measured working set larger than the instance’s memory and verify physical
 reads. Cold and concurrent-user measurements need their own schedules.
 [Local dataset sizes](../scale/results/2026-11-29/README.md)
 
-Tear down each deployment and reconcile its resources before starting the next.
+Keep the instance ID, volume ID, exact UTC bounds and the output of the native
+checks in the private receipt. The seed job logs each phase and samples used
+filesystem KiB once per second. The data-directory total includes database files
+and journals. On Docker Desktop the sampled filesystem also contains other
+Docker storage. Record the engine-reported data/index bytes separately. Use the
+clean rehearsal for sizing and the separate fault run for recovery evidence.
+
+For each paid deployment, collect the available CloudWatch samples as the
+approved operator. Supply the captured IDs and UTC bounds from that deployment.
+
+```sh
+aws cloudwatch get-metric-statistics --profile "$PILOT_OPERATOR_PROFILE" --region us-east-1 \
+  --namespace AWS/EC2 --metric-name CPUCreditBalance --dimensions "Name=InstanceId,Value=$instance_id" \
+  --start-time "$start_utc" --end-time "$end_utc" --period 300 --statistics Minimum
+aws cloudwatch get-metric-statistics --profile "$PILOT_OPERATOR_PROFILE" --region us-east-1 \
+  --namespace AWS/EBS --metric-name VolumeReadOps --dimensions "Name=VolumeId,Value=$volume_id" \
+  --start-time "$start_utc" --end-time "$end_utc" --period 60 --statistics Sum
+```
+
+Preserve the query period and any empty series. Match each client time to
+its executor `elapsed_ms` by request ID. Keep the operator's readback bytes,
+account-specific remaining allowance and delayed charges with the run.
+Capture the Secrets Manager endpoint ID and policy with
+`aws ec2 describe-vpc-endpoints --vpc-endpoint-ids "$endpoint_id"`. Within
+the run's time bounds, use `aws cloudtrail lookup-events` filtered by
+`EventName=PutSecretValue` and `EventName=GetSecretValue`. Decode each
+`CloudTrailEvent` locally, verify the secret name or ARN, issuing role,
+success and matching `vpcEndpointId`, and retain only the redacted comparison.
+Reconcile the captured IDs against the service inventory and empty Terraform
+state before staging the next deployment. [Previous receipt and budget follow-ups](https://github.com/lilabrooks/my-local-platform/issues/196#issuecomment-7248104032)
+· [EC2 credit metrics](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html)
+· [EBS volume metrics](https://docs.aws.amazon.com/ebs/latest/userguide/using_cloudwatch_ebs.html)

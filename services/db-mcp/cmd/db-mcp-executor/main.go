@@ -26,7 +26,10 @@ func main() {
 		log.Fatal("AWS configuration unavailable")
 	}
 	api := secretsmanager.NewFromConfig(cfg)
-	secret := os.Getenv("READER_SECRET_ARN")
+	secret := os.Getenv("READER_SECRET_ID")
+	if secret == "" {
+		secret = os.Getenv("READER_SECRET_ARN")
+	}
 	engine, err := pilot.ParseEngine(os.Getenv("PILOT_ENGINE"))
 	if err != nil {
 		log.Fatal(err)
