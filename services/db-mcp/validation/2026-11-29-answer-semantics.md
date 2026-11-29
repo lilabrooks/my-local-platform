@@ -149,6 +149,53 @@ stdio demo matched 74 more. The full local demo passed. Teardown removed
 the Compose containers, volumes, network and generated logins, and
 `verify-down` found none remaining.
 
+### Reproduce the two native controls
+
+Run each block as the fixture owner on the corresponding disposable database.
+PostgreSQL rolls back its temporary objects. Its three order columns should
+read `{5,6,2,1,4,3}`, `{5,6,2,1,4,3}` and `{5,6,1,2,3,4}`. Each equality
+count should be one.
+
+```sql
+BEGIN;
+CREATE TEMP TABLE mcp_labels (id integer, label text);
+INSERT INTO mcp_labels VALUES
+  (1,'cafe'), (2,'Cafe'), (3,'café'), (4,'cafe '), (5,NULL), (6,NULL);
+CREATE COLLATION pg_temp.mcp_en_us (provider=icu, locale='en-US', deterministic=true);
+SELECT array_agg(id ORDER BY label NULLS FIRST, id) AS default_order,
+       array_agg(id ORDER BY label COLLATE "C" NULLS FIRST, id) AS c_order,
+       array_agg(id ORDER BY label COLLATE pg_temp.mcp_en_us NULLS FIRST, id) AS icu_order,
+       count(*) FILTER (WHERE label='cafe') AS default_equal,
+       count(*) FILTER (WHERE label COLLATE "C"='cafe') AS c_equal,
+       count(*) FILTER (WHERE label COLLATE pg_temp.mcp_en_us='cafe') AS icu_equal
+FROM mcp_labels;
+ROLLBACK;
+```
+
+Use one fresh MySQL owner session with the fixture's named time zones loaded.
+The block creates and removes its own database. The ordinary, `MERGE` and
+`TEMPTABLE` views each return `1730611800` twice. The last view returns
+`1730611800` and `1730615400`.
+
+```sql
+CREATE DATABASE mcp_epoch_control;
+USE mcp_epoch_control;
+SET SESSION time_zone='+00:00';
+CREATE TABLE samples (id INT PRIMARY KEY, instant_at TIMESTAMP);
+INSERT INTO samples VALUES
+  (1,FROM_UNIXTIME(1730611800)), (2,FROM_UNIXTIME(1730615400));
+CREATE VIEW ordinary_clock AS SELECT id, instant_at FROM samples;
+CREATE ALGORITHM=MERGE VIEW merged_clock AS SELECT id, instant_at FROM samples;
+CREATE ALGORITHM=TEMPTABLE VIEW materialized_clock AS SELECT id, instant_at FROM samples;
+CREATE VIEW epoch_clock AS SELECT id, UNIX_TIMESTAMP(instant_at) AS epoch FROM samples;
+SET SESSION time_zone='America/New_York';
+SELECT UNIX_TIMESTAMP(instant_at) FROM ordinary_clock ORDER BY id;
+SELECT UNIX_TIMESTAMP(instant_at) FROM merged_clock ORDER BY id;
+SELECT UNIX_TIMESTAMP(instant_at) FROM materialized_clock ORDER BY id;
+SELECT epoch FROM epoch_clock ORDER BY id;
+DROP DATABASE mcp_epoch_control;
+```
+
 ## Replica evidence still needed
 
 Schedule the remaining part of [#195][issue] when a target first enables
