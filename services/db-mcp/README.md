@@ -346,6 +346,7 @@ every timed broad count returned 8,192. After recovery, the broad-query
 plan on each engine showed a scan of all 131,072 records. The independent
 application's read and write timings varied by engine.
 [Workload, plans and results](scale/results/2026-11-29/README.md)
+· [Application writes behind a queued migration](https://github.com/lilabrooks/my-local-platform/pull/217)
 
 ### Local multi-user baseline
 

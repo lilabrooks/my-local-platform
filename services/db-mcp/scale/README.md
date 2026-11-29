@@ -8,12 +8,20 @@ application sharing the database. Both MCP calls return a single integer.
 
 Use a clean Git checkout, Go, Bash, jq, OpenSSL and a local Docker Compose
 installation with cgroup v2, support for the Compose `!override` tag, the
-repository's pinned images and at least 2 GiB free on the volume filesystem.
-From the repository root, supply a new output directory.
+repository's pinned images and at least 2 GiB free on the database volume's
+backing filesystem inside Docker. From the repository root, supply an
+unused directory name under an existing writable parent outside the checkout.
 
 ```bash
 bash services/db-mcp/scale/run.sh /tmp/db-mcp-scale-sample
 ```
+
+The wrapper reserves that name before starting Docker. A complete result
+has both `observations.jsonl` and `topology.json`. The wrapper publishes the
+final topology only after the workload, cleanup and observation export
+succeed. On failure, any captured observations stay in that directory for
+diagnosis. Use a fresh destination for a retry. Generated logins live in
+private scratch space.
 
 The script creates a fresh Compose project, assigns random loopback ports,
 generates temporary logins and limits each database to two CPUs and 1 GiB.
@@ -34,11 +42,11 @@ methods differ.
 
 The native application uses a single owner connection to update a private
 counter in autocommit and read its expected value back from each of 72
-deterministically spread keys. One serial application worker receives an
+deterministic keys in 16 clusters. One serial application worker receives an
 arrival every 15 ms. Independently, one real stdio MCP reader receives 12
 arrivals 90 ms apart per paired block. A slot expires at its next arrival
 and counts as missed. A slow database operation cannot postpone the other
-client's schedule. Recovery uses a fresh application write/readback and an
+client's schedule. The post-block check uses a fresh application write/readback and an
 indexed MCP count on the existing clients.
 
 Each engine runs application only, indexed and broad, then repeats the
@@ -53,16 +61,18 @@ quiet.
 Each block lasts at least 1.08 s and has a six-second deadline. The full
 Go test has three minutes. A bad readback, unexpected MCP response, audit
 mismatch, failed recovery or missed resource bound stops the comparison.
-After workload stops, the observer checks that active benchmark reads drain
-within the three-second recovery window. Owner-side execution plans follow
-the final recovery. The wrapper verifies removal of every container, volume
+After the final application-only block, the observer checks for active
+benchmark reads with a three-second deadline and times a fresh readback
+and indexed MCP count. Owner-side execution plans follow that check.
+The wrapper verifies removal of every container, volume
 and network bearing its Compose project label and deletes the temporary
 passwords. A failed run returns a nonzero exit.
 
 The JSONL records include each completed slot, its start time from the
 block epoch in microseconds, and its operation durations. Subtract the
 nominal arrival from the start to obtain scheduling delay. Add elapsed
-service time to obtain latency from the offered arrival. For paired blocks,
+service time to obtain latency from the offered arrival. Expired slots were
+never issued and have no observed completion latency. For paired blocks,
 overlap can be recomputed from the two sets of client intervals. Database
 execution overlap is unmeasured. PostgreSQL checks the specific app
 backend's lock wait every 25 ms. MySQL reports global InnoDB row waits.

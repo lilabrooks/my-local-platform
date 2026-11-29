@@ -3,13 +3,13 @@
 On November 29, 2026, between 15:31:55 and 15:32:20 UTC, one run on macOS
 arm64 compared application work under three conditions on each local
 engine. Every timed broad count returned 8,192 and every timed indexed
-count returned 1. After recovery, the fixture owner collected one execution
+count returned 1, as asserted by the workload. After the final application
+and MCP check, the fixture owner collected one execution
 plan per query shape on each engine. Each broad plan showed a scan of all
 131,072 records. Broad-count p95 was higher on all three engines, and each
 database container used more CPU across the broad blocks than across the
-indexed blocks. Only MySQL showed
-successively higher application pair p95 in the
-application-only, indexed and broad conditions.
+indexed blocks. The MySQL application pair p95 increased across conditions
+in this sample. A second run using the final wrapper reversed that ordering.
 
 [Measured source](https://github.com/lilabrooks/my-local-platform/commit/b61b290eeeb1530423dcee0c9940c21bdebb73a7)
 · [Workload and bounds](../../README.md)
@@ -19,18 +19,21 @@ application-only, indexed and broad conditions.
 The wrapper at the measured revision exported the temporary Compose
 credentials. The published wrapper places them in a private Compose
 environment file. Both versions configure the compiled MCP with the same
-view-only reader. The workload, seed and Go test sources match the
-measured revision.
+view-only reader. The timed queries, seed, schedule and counter calculations
+were the same in both runs.
 
 ## Application and MCP measurements
 
 Each row combines two 1.08-second blocks. The application offered 144
-writes across 72 spread keys per condition, each followed by a verified
+writes across 72 distinct keys in 16 clusters per condition, each followed by a verified
 native readback. In the paired blocks the independent MCP client offered
 24 counts per condition and completed every call. Read and write timings
 start at the driver call. Pair latency starts at the nominal application
 arrival and ends at the verified readback. Missed slots count separately.
-All percentiles use the nearest rank among completed operations.
+All percentiles use the nearest rank among completed operations. Expired
+slots were never issued and have no completion latency. In this run the
+median delay from arrival to starting the application call ranged from
+0.969 to 1.052 ms across blocks. The pair includes that variable delay.
 
 | Engine | Concurrent read-only MCP traffic | Application completed / offered | Application read p95 (ms) | Application write p95 (ms) | Application pair p95 from arrival (ms) | MCP count p95 (ms) | Database container CPU (ms) |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -46,11 +49,11 @@ All percentiles use the nearest rank among completed operations.
 
 PostgreSQL missed one slot in its second indexed block. MongoDB missed
 four in its final application-only block. The blocks share caches and run
-in a fixed order. Their tails do not establish that indexed reads impaired
-PostgreSQL more than broad reads, or that broad reads improved MongoDB.
-The MySQL comparison warrants checking an adopting application's actual
-latency budget and access patterns before changing its index or reader
-limit.
+in the order alone, indexed, broad, broad, indexed, alone. In that order,
+MySQL's six block p95s were 4.033, 4.784, 4.473, 5.448, 4.197 and
+3.685 ms. The pooled values and their change on rerun appear below.
+Apply the adopting application's own latency and missed-work budget on
+each engine before changing an index or a reader limit.
 
 To reproduce the figures from the raw slot timestamps and counters, run
 this command from the repository root.
@@ -60,7 +63,7 @@ jq -s -f services/db-mcp/scale/summary.jq \
   services/db-mcp/scale/results/2026-11-29/observations.jsonl
 ```
 
-## Scan work, cache and recovery
+## Scan work, cache and post-block checks
 
 Each image had two CPUs and 1 GiB of memory. The following sizes use
 engine-reported allocation. PostgreSQL and MySQL had 128 MiB database
@@ -68,7 +71,7 @@ caches, and MongoDB had a 256 MiB WiredTiger cache. A container block read
 measures I/O inside the Docker VM, whose backing storage and host caches
 can affect delivery.
 
-| Engine | Table or collection / separate indexes (MiB) | Indexed and broad execution plans | App and reader recovery (ms) |
+| Engine | Table or collection / separate indexes (MiB) | Indexed and broad execution plans | Post-block write/readback and MCP check (ms) |
 |---|---:|---|---:|
 | PostgreSQL 19.0 | 30.16 / 2.82 | Index-only lookup, 0 heap fetches. Sequential scan matched 8,192 and discarded 122,880 with 3,857 shared-buffer hits. | 3.849 |
 | MySQL 26.10.0 | 41.55 / 0 | Primary-key lookup resolved before execution. Table scan visited 131,072 and matched 8,192. The table figure includes its clustered primary key. | 7.498 |
@@ -82,12 +85,22 @@ block recorded 1.75 MiB of database temporary bytes. The short windows
 include setup-related or background work and PostgreSQL statistics can
 arrive late. These totals cannot identify the responsible statement.
 
+MongoDB's two broad blocks used 260.455 and 504.882 ms of whole-container
+CPU. The cgroup's `usage_usec` includes the fixture's credentialed
+`mongosh` health check, scheduled every four seconds. The sample brackets
+counter collection as well as the timed block. Health-check overlap and
+CPU throttling were unmeasured. These counters cannot establish how much
+CPU the MCP queries alone used or how more CPUs would affect latency.
+
 PostgreSQL observed zero application lock waits in 258 samples. MySQL's
 global InnoDB row-lock waits and MongoDB's collection wait counters
-stayed flat. The recovery column measures elapsed time from the first
+stayed flat. The last column measures elapsed time from the first
 post-block active-read check until an owner write/readback and an indexed
 MCP count both succeeded. Each engine showed zero active benchmark reads
-at that check and matched all 51 MCP replies to individual audit receipts.
+at that check, after roughly 1.08 s of application-only traffic following
+the last paired block. The result demonstrates liveness there. Backlog and
+cancellation recovery need their own workload. Each engine matched all
+51 MCP replies to individual audit receipts.
 Cleanup found zero project containers, volumes and networks.
 
 This single warmed, low-concurrency study establishes the extra scan work
@@ -96,3 +109,27 @@ frequently queried views. It supplies no universal index, storage tier or
 concurrency limit. A disk-bound or AWS result would require a separately
 selected working set and topology with an application owner's workload
 and latency budget.
+
+## Final wrapper verification
+
+On November 29, 17:18:02–17:18:28 UTC, the revised wrapper ran all three
+engines against fresh volumes. The output destination was reserved before
+setup. The benchmark produced 30 JSONL records and matched 51 audit
+receipts per engine. The final topology records zero project containers,
+networks and volumes. Missing-parent and occupied destinations are covered
+by `TestScaleRejectsUnusableOutputBeforeSetup`.
+[Measured wrapper](https://github.com/lilabrooks/my-local-platform/commit/017076d7fdf9436e90dba9ecc9fda7969dbc87f6)
+· [Rerun observations](../2026-11-29-wrapper/observations.jsonl)
+· [Rerun topology](../2026-11-29-wrapper/topology.json)
+
+| Run | MySQL application-only pair p95 (ms) | With indexed MCP count (ms) | With broad MCP count (ms) |
+|---|---:|---:|---:|
+| Original | 3.800 | 4.499 | 5.050 |
+| Final wrapper | 3.895 | 3.891 | 3.384 |
+
+All 144 scheduled MCP counts completed in the rerun. Five application
+slots expired in a MongoDB broad block. The six broad blocks again
+reported zero container block-read bytes. Use the same `summary.jq`
+command with the rerun observations to reproduce its nine conditions.
+For application writes behind a waiting migration, see the
+[separate 64-row application-impact study](https://github.com/lilabrooks/my-local-platform/pull/217).
