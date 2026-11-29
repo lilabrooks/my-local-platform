@@ -155,6 +155,7 @@ func compileSQL(t *Target, source string, params []any, cap int) (statement, err
 		return statement{}, err
 	}
 	orderable := slices.Clone(c.fields)
+	mysqlAliasValues := make(map[string]string)
 	var columns []string
 	for _, item := range q.Columns {
 		if item.Star {
@@ -179,7 +180,18 @@ func compileSQL(t *Target, source string, params []any, cap int) (statement, err
 				return statement{}, err
 			}
 			orderable = append(orderable, alias)
-			expr += " AS " + c.quote(alias)
+			quotedAlias := c.quote(alias)
+			if t.Engine == "mysql" {
+				key := strings.ToLower(quotedAlias)
+				// MySQL prefers an aggregate alias when a selected column has the
+				// same label. Other ambiguous output names are checked by ORDER BY.
+				if item.Count {
+					mysqlAliasValues[key] = "COUNT(*)"
+				} else if mysqlAliasValues[key] != "COUNT(*)" {
+					mysqlAliasValues[key] = c.quote(object) + "." + expr
+				}
+			}
+			expr += " AS " + quotedAlias
 		}
 		columns = append(columns, expr)
 	}
@@ -221,12 +233,17 @@ func compileSQL(t *Target, source string, params []any, cap int) (statement, err
 				nulls := strings.ToUpper(term.Nulls)
 				if t.Engine == "postgres" {
 					direction += " NULLS " + nulls
-				} else {
-					nullDirection := "ASC"
-					if nulls == "FIRST" {
-						nullDirection = "DESC"
+				} else if (direction == "ASC") != (nulls == "FIRST") {
+					// MySQL already sorts NULL first in ascending order and last in
+					// descending order. Add the null test only to reverse that, so a
+					// default placement can still read an index in order.
+					// A bare ORDER BY name can denote an output alias, while the
+					// same name inside IS NULL can bind to a different input column.
+					value := f
+					if source, ok := mysqlAliasValues[strings.ToLower(f)]; ok {
+						value = source
 					}
-					order = append(order, "("+f+" IS NULL) "+nullDirection)
+					order = append(order, "("+value+" IS NULL) "+direction)
 				}
 			}
 			order = append(order, f+" "+direction)

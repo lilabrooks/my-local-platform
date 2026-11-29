@@ -148,6 +148,57 @@ func TestDialectIdentifiersAndValues(t *testing.T) {
 	}
 }
 
+// MySQL places NULL first in ascending order and last in descending order.
+// Only the opposite placement needs the null test that prevents index order.
+func TestNullOrdering(t *testing.T) {
+	cat := demoCatalog(t)
+	for _, test := range []struct{ order, postgres, mysql string }{
+		{"watts", `"watts" ASC`, "`watts` ASC"},
+		{"watts NULLS FIRST", `"watts" ASC NULLS FIRST`, "`watts` ASC"},
+		{"watts ASC NULLS FIRST", `"watts" ASC NULLS FIRST`, "`watts` ASC"},
+		{"watts ASC NULLS LAST", `"watts" ASC NULLS LAST`, "(`watts` IS NULL) ASC, `watts` ASC"},
+		{"watts NULLS LAST", `"watts" ASC NULLS LAST`, "(`watts` IS NULL) ASC, `watts` ASC"},
+		{"watts DESC NULLS FIRST", `"watts" DESC NULLS FIRST`, "(`watts` IS NULL) DESC, `watts` DESC"},
+		{"watts DESC NULLS LAST", `"watts" DESC NULLS LAST`, "`watts` DESC"},
+		{"watts desc nulls last", `"watts" DESC NULLS LAST`, "`watts` DESC"},
+		{"watts asc nulls last", `"watts" ASC NULLS LAST`, "(`watts` IS NULL) ASC, `watts` ASC"},
+	} {
+		for engine, want := range map[string]string{"postgres": test.postgres + `, "sequence_no" ASC`, "mysql": test.mysql + ", `sequence_no` ASC"} {
+			s, err := compileSQL(cat.byName["demo-"+engine], "SELECT sequence_no FROM readings ORDER BY "+test.order+", sequence_no", nil, 2)
+			if err != nil || !strings.Contains(s.text, " ORDER BY "+want+" LIMIT 3") {
+				t.Errorf("%s %q: got %q, want ORDER BY %s (%v)", engine, test.order, s.text, want, err)
+			}
+		}
+	}
+}
+
+func TestMySQLNullOrderingForAliases(t *testing.T) {
+	target := demoCatalog(t).byName["demo-mysql"]
+	for _, tc := range []struct{ query, order string }{
+		{
+			"SELECT sequence_no AS WaTts, watts AS orig FROM readings ORDER BY wATts ASC NULLS LAST, orig DESC NULLS FIRST",
+			"(`readings`.`sequence_no` IS NULL) ASC, `watts` ASC, (`readings`.`watts` IS NULL) DESC, `orig` DESC",
+		},
+		{
+			"SELECT sequence_no AS watts, watts AS sequence_no FROM readings ORDER BY sequence_no DESC NULLS FIRST",
+			"(`readings`.`watts` IS NULL) DESC, `sequence_no` DESC",
+		},
+		{
+			"SELECT state, COUNT(*) AS watts FROM readings GROUP BY state ORDER BY watts ASC NULLS LAST",
+			"(COUNT(*) IS NULL) ASC, `watts` ASC",
+		},
+		{
+			"SELECT COUNT(*) AS n, state AS n FROM readings GROUP BY state ORDER BY n DESC NULLS FIRST",
+			"(COUNT(*) IS NULL) DESC, `n` DESC",
+		},
+	} {
+		stmt, err := compileSQL(target, tc.query, nil, 2)
+		if err != nil || !strings.HasSuffix(stmt.text, " ORDER BY "+tc.order+" LIMIT 3") {
+			t.Errorf("%s: got %q (%v), want ORDER BY %s", tc.query, stmt.text, err, tc.order)
+		}
+	}
+}
+
 func TestArgumentsHonorExactSchemaKeys(t *testing.T) {
 	var defs map[string]definition
 	if err := json.Unmarshal(toolContract, &defs); err != nil {
