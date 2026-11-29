@@ -55,7 +55,7 @@ named that target. CloudWatch linked the allowed query across both functions
 by request ID. On November 29, fresh AWS receipts from one reviewed commit
 were still pending for all three engines, including MySQL.
 [November 28 MySQL result](pilot/README.md#private-mysql-result-november-28-2026)
-· [Three-engine pilot criteria](https://github.com/lilabrooks/my-local-platform/blob/3ac4b960c0004fdd76064aae57b6cb8f39472fec/services/db-mcp/pilot/README.md#three-engine-live-pilot)
+· [Three-engine pilot criteria](pilot/README.md#three-engine-live-pilot)
 
 ## Hardening and security checks
 

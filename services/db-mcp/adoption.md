@@ -110,7 +110,7 @@ on private MySQL on EC2. As of November 29, fresh AWS receipts for all
 three engines on one reviewed commit were pending. Each engine gets its
 own deployment, audit and verified teardown.
 [November 28 MySQL result](pilot/README.md#private-mysql-result-november-28-2026)
-· [Three-engine pilot criteria](https://github.com/lilabrooks/my-local-platform/blob/3ac4b960c0004fdd76064aae57b6cb8f39472fec/services/db-mcp/pilot/README.md#three-engine-live-pilot)
+· [Three-engine pilot criteria](pilot/README.md#three-engine-live-pilot)
 
 To extend that single-target pilot into a shared service, your team supplies
 the following in its own environment.
