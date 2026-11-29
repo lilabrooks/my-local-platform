@@ -1,0 +1,36 @@
+{
+  "revision": "017076d7fdf9436e90dba9ecc9fda7969dbc87f6",
+  "go": "go version go1.27.4 darwin/arm64",
+  "docker_vm": "linux/aarch64 10 CPUs 8319438848 bytes",
+  "images": [
+    {
+      "service": "postgres",
+      "image": "postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f",
+      "image_id": "sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f",
+      "nanocpus": 2000000000,
+      "memory_bytes": 1073741824,
+      "swap_limit_including_memory_bytes": 1073741824
+    },
+    {
+      "service": "mysql",
+      "image": "mysql:26.10@sha256:9092489f49fb59c4ba6c1425c6a59f71f864f24bf4339a5a26b718adc7a8b343",
+      "image_id": "sha256:9092489f49fb59c4ba6c1425c6a59f71f864f24bf4339a5a26b718adc7a8b343",
+      "nanocpus": 2000000000,
+      "memory_bytes": 1073741824,
+      "swap_limit_including_memory_bytes": 1073741824
+    },
+    {
+      "service": "mongo",
+      "image": "mongo:9.0@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f",
+      "image_id": "sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f",
+      "nanocpus": 2000000000,
+      "memory_bytes": 1073741824,
+      "swap_limit_including_memory_bytes": 1073741824
+    }
+  ],
+  "start_utc": "2026-11-29T17:18:02Z",
+  "end_utc": "2026-11-29T17:18:28Z",
+  "remaining_project_containers": 0,
+  "remaining_project_volumes": 0,
+  "remaining_project_networks": 0
+}
