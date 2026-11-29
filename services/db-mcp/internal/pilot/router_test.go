@@ -10,7 +10,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -91,36 +93,6 @@ func TestRoleBoundary(t *testing.T) {
 		called++
 		return success("wrong-id", map[string]any{}), nil
 	}
-	for _, name := range []string{"list_databases", "list_tables", "describe_table", "run_sql", "explain_query", "mongo_find", "mongo_count", "mongo_distinct", "mongo_aggregate"} {
-		// The contract validates arguments before the target gate.
-		args := map[string]any{"target": TargetName, "database": "meter_demo"}
-		switch name {
-		case "list_databases":
-			delete(args, "database")
-		case "describe_table":
-			args["table"] = "readings"
-		case "run_sql", "explain_query":
-			args["sql"] = "SELECT watts FROM readings"
-		case "mongo_find", "mongo_count":
-			args["collection"] = "readings"
-		case "mongo_distinct":
-			args["collection"] = "readings"
-			args["field"] = "watts"
-		case "mongo_aggregate":
-			args["collection"] = "readings"
-			args["pipeline"] = []any{}
-		}
-		arg, _ := json.Marshal(args)
-		e := urlEvent(testObserver, name, string(arg))
-		e.Headers = map[string]string{"x-caller": testReader}
-		out, err := r.Handle(t.Context(), e)
-		if err != nil || !strings.Contains(out.Body, `"code":"denied"`) || strings.Contains(out.Body, TargetName) {
-			t.Errorf("%s: %s", name, out.Body)
-		}
-	}
-	if called != 0 {
-		t.Fatal("unentitled calls reached the executor")
-	}
 	out, err := r.Handle(t.Context(), urlEvent(testReader, "run_sql", countArgs))
 	if err != nil || called != 1 || !strings.Contains(out.Body, `"code":"unavailable"`) {
 		t.Fatal("mismatched executor response was accepted")
@@ -161,6 +133,8 @@ func signedHarness(t *testing.T, router *Router) func(string) *mcp.ClientSession
 				continue
 			}
 			e := urlEvent(role, strings.TrimPrefix(r.URL.Path, toolPath), string(b))
+			// Both callers claim the reader label in an untrusted header.
+			e.Headers = map[string]string{"x-caller": testReader}
 			resp, err := router.Handle(r.Context(), e)
 			if err != nil {
 				http.Error(w, "router error", http.StatusInternalServerError)
@@ -216,23 +190,84 @@ func toolCall(t *testing.T, client *mcp.ClientSession, name, args, outcome strin
 	return body
 }
 
-func TestSignedDiscovery(t *testing.T) {
-	var audit bytes.Buffer
-	r, err := NewRouter(newTools(t), testAccount, testReader, testObserver, nil, &audit)
+func TestSignedAdvertisedToolAuthorization(t *testing.T) {
+	var dispatches atomic.Int32
+	invoke := func(_ context.Context, call Invocation) (json.RawMessage, error) {
+		dispatches.Add(1)
+		return success(call.RequestID, map[string]any{"routed_tool": call.Tool, "routed_role": call.RoleID}), nil
+	}
+	r, err := NewRouter(newTools(t), testAccount, testReader, testObserver, invoke, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	client := signedHarness(t, r)
-	for _, role := range []string{testReader, testObserver} {
-		session := client(role)
-		me := toolCall(t, session, "whoami", "{}", "ok")
-		if me["transport"] != "aws-iam" || !strings.Contains(me["user"].(string), "/"+role+"/") {
-			t.Fatal(me)
+	reader, observer := client(testReader), client(testObserver)
+	const collection = `{"target":"pilot-mysql","database":"meter_demo","collection":"readings"}`
+	cases := map[string]string{
+		"whoami":          "{}",
+		"list_targets":    "{}",
+		"list_databases":  `{"target":"pilot-mysql"}`,
+		"list_tables":     `{"target":"pilot-mysql","database":"meter_demo"}`,
+		"describe_table":  `{"target":"pilot-mysql","database":"meter_demo","table":"readings"}`,
+		"run_sql":         countArgs,
+		"explain_query":   countArgs,
+		"mongo_find":      collection,
+		"mongo_count":     collection,
+		"mongo_distinct":  `{"target":"pilot-mysql","database":"meter_demo","collection":"readings","field":"watts"}`,
+		"mongo_aggregate": `{"target":"pilot-mysql","database":"meter_demo","collection":"readings","pipeline":[]}`,
+	}
+	// A caller can name a tool directly. Use the reader's full advertised inventory
+	// to exercise the observer's access to every tool, including discovery.
+	for tool, err := range reader.Tools(t.Context(), nil) {
+		if err != nil {
+			t.Fatal(err)
 		}
-		targets := toolCall(t, session, "list_targets", "{}", "ok")["targets"].([]any)
-		if role == testReader && len(targets) != 1 || role == testObserver && len(targets) != 0 {
-			t.Fatal(targets)
+		name := tool.Name
+		args, ok := cases[name]
+		if !ok {
+			t.Errorf("advertised tool %q has no authorization case", name)
+			continue
 		}
+		delete(cases, name)
+		t.Run(name, func(t *testing.T) {
+			before := dispatches.Load()
+			switch name {
+			case "whoami":
+				for role, session := range map[string]*mcp.ClientSession{testObserver: observer, testReader: reader} {
+					me := toolCall(t, session, name, args, "ok")
+					want := "arn:aws:sts::" + testAccount + ":assumed-role/" + role + "/session"
+					if me["transport"] != "aws-iam" || me["user"] != want {
+						t.Fatalf("unexpected identity for %s: %v", role, me)
+					}
+				}
+			case "list_targets":
+				empty := toolCall(t, observer, name, args, "ok")["targets"]
+				allowed := toolCall(t, reader, name, args, "ok")["targets"]
+				want := []any{map[string]any{"target": TargetName, "engine": "mysql", "environment": "test"}}
+				if !reflect.DeepEqual(empty, []any{}) || !reflect.DeepEqual(allowed, want) {
+					t.Fatalf("unexpected targets: observer=%v reader=%v", empty, allowed)
+				}
+			default:
+				denied := toolCall(t, observer, name, args, "denied")
+				if len(denied) != 4 || denied["message"] != "Target unavailable to this caller." {
+					t.Fatalf("expected a generic target denial, got %v", denied)
+				}
+				if dispatches.Load() != before {
+					t.Fatal("observer call reached the executor")
+				}
+				routed := toolCall(t, reader, name, args, "ok")
+				if dispatches.Load() != before+1 || routed["routed_tool"] != name || routed["routed_role"] != testReader {
+					t.Fatalf("reader call did not reach the executor once as %s: %v", name, routed)
+				}
+				return
+			}
+			if dispatches.Load() != before {
+				t.Fatal("discovery reached the executor")
+			}
+		})
+	}
+	for name := range cases {
+		t.Errorf("authorization case %q was not advertised", name)
 	}
 }
 
