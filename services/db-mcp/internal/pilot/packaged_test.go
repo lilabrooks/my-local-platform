@@ -102,13 +102,37 @@ func TestPackagedPilot(t *testing.T) {
 	if nativeDenial["message"] != "The configured database reader lacks permission for this operation." {
 		t.Fatal("unexpected public error for a native grant denial")
 	}
+	trustedCA, certifiedHost := e.CAFile, e.Host
 	e.CAFile = os.Getenv("PILOT_TEST_OTHER_CA")
-	unavailable := toolCall(t, reader, tool, countArgs, "unavailable")
+	wrongCA := toolCall(t, reader, tool, countArgs, "unavailable")
+	e.CAFile = trustedCA
+	afterCA := toolCall(t, reader, tool, countArgs, "ok")
+	if !hasKnownCount(engine, afterCA) {
+		t.Fatal("restoring the trusted CA did not recover the count of 32")
+	}
+	alias := os.Getenv("PILOT_TEST_WRONG_HOST")
+	if alias == "" {
+		alias = "localhost"
+	}
+	checkSameDatabaseEndpoint(t, alias, certifiedHost, port)
+	if transport == "in-process" {
+		checkPeerCertificate(t, engine, certifiedHost, port, trustedCA, alias)
+	}
+	e.Host = alias
+	wrongName := toolCall(t, reader, tool, countArgs, "unavailable")
+	e.Host = certifiedHost
+	afterName := toolCall(t, reader, tool, countArgs, "ok")
+	if !hasKnownCount(engine, afterName) {
+		t.Fatal("restoring the certified host did not recover the count of 32")
+	}
 	wantExecutor := map[string]auditIdentity{
 		count["request_id"].(string):        {readerARN, tool, "ok"},
 		refusal["request_id"].(string):      {readerARN, tool, "refused"},
 		nativeDenial["request_id"].(string): {readerARN, tool, "denied"},
-		unavailable["request_id"].(string):  {readerARN, tool, "unavailable"},
+		wrongCA["request_id"].(string):      {readerARN, tool, "unavailable"},
+		afterCA["request_id"].(string):      {readerARN, tool, "ok"},
+		wrongName["request_id"].(string):    {readerARN, tool, "unavailable"},
+		afterName["request_id"].(string):    {readerARN, tool, "ok"},
 	}
 	assertReadAudit(t, &executorLog, wantExecutor)
 	wantRouter := maps.Clone(wantExecutor)
@@ -125,7 +149,61 @@ func TestPackagedPilot(t *testing.T) {
 			t.Fatal("query payload appears in audit")
 		}
 	}
-	t.Logf("%s (%s): one target for reader, none for observer, signed count 32, both target denials before secret access, catalog refusal, native denial, unrelated CA refusal and correlated audits", engine, transport)
+	t.Logf("%s (%s): reader 32, observer and cross-target denied before secret access, catalog refusal and native denial; unrelated CA unavailable then 32; wrong hostname unavailable then 32; audits matched", engine, transport)
+}
+
+// Require the alias to reach the certified IPv4 endpoint. Some hosts also
+// resolve localhost to ::1. It must not serve another listener at this port.
+func checkSameDatabaseEndpoint(t *testing.T, alias, certifiedHost string, port int) {
+	t.Helper()
+	ips, err := net.DefaultResolver.LookupIPAddr(t.Context(), alias)
+	if err != nil || len(ips) == 0 {
+		t.Fatal("the test database alias did not resolve")
+	}
+	want := net.JoinHostPort(certifiedHost, strconv.Itoa(port))
+	var reached bool
+	for _, ip := range ips {
+		if !ip.IP.IsLoopback() {
+			t.Fatal("test database alias resolved outside loopback")
+		}
+		endpoint := net.JoinHostPort(ip.IP.String(), strconv.Itoa(port))
+		conn, err := net.DialTimeout("tcp", endpoint, time.Second)
+		if err != nil {
+			continue
+		}
+		peer := conn.RemoteAddr().String()
+		_ = conn.Close()
+		if peer != want {
+			t.Fatal("test database alias reached a different socket")
+		}
+		reached = true
+	}
+	if !reached {
+		t.Fatal("test database alias could not reach the certified socket")
+	}
+}
+
+// The application suppresses driver-level TLS errors. Independently verify
+// the leaf actually presented on this socket with the same root and identities.
+func checkPeerCertificate(t *testing.T, engine Engine, host string, port int, ca, alias string) {
+	t.Helper()
+	args := []string{"s_client", "-brief", "-verify_return_error", "-CAfile", ca, "-connect", net.JoinHostPort(host, strconv.Itoa(port))}
+	if engine != MongoDB {
+		args = append(args, "-starttls", string(engine))
+	}
+	verify := func(option, identity string) (string, error) {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		params := append(append([]string{}, args...), option, identity)
+		out, err := exec.CommandContext(ctx, "openssl", params...).CombinedOutput()
+		return string(out), err
+	}
+	if out, err := verify("-verify_ip", host); err != nil || !strings.Contains(out, "Verification: OK") {
+		t.Fatal("native TLS failed to verify the certificate on the reachable socket")
+	}
+	if out, err := verify("-verify_hostname", alias); err == nil || !strings.Contains(out, "hostname mismatch") {
+		t.Fatal("native TLS did not report the expected hostname mismatch on that same socket")
+	}
 }
 
 type auditIdentity struct{ caller, operation, outcome string }

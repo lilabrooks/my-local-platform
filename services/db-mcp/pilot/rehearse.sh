@@ -59,7 +59,9 @@ image=$(cat image-tag)
 if ! docker image inspect "$image" >/dev/null 2>&1; then loaded_tag=$image; fi
 docker image load --input "$engine.tar" >/dev/null
 [[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image") == linux/amd64 ]]
-bash "$engine-container.sh" "$image" "$name" "127.0.0.1::$port" "$work/credentials"
+fixture_args=("$image" "$name" "127.0.0.1::$port" "$work/credentials")
+if [[ $engine == postgres ]]; then fixture_args+=(--check-restart); fi
+bash "$engine-container.sh" "${fixture_args[@]}"
 binding=$(docker port "$name" "$port/tcp")
 [[ $binding == 127.0.0.1:* ]]
 export PILOT_TEST_PORT=${binding##*:} PILOT_TEST_CA="$work/$ca" PILOT_TEST_READER="$work/credentials/reader"
@@ -79,9 +81,11 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$host" \
 cp "$ca" verifier/db-ca.pem
 cp "$PILOT_TEST_OTHER_CA" verifier/other-ca.pem
 dir=/tmp/mcp-local-verifier
-docker exec -u 0 "$name" sh -ec 'mkdir -m 700 "$1"; printf "127.0.0.1 %s\n" "$2" >> /etc/hosts' sh "$dir" "$host"
+wrong_db_host=uncertified-db.invalid
+docker exec -u 0 "$name" sh -ec 'mkdir -m 700 "$1"; printf "127.0.0.1 %s %s\n" "$2" "$3" >> /etc/hosts' sh "$dir" "$host" "$wrong_db_host"
 docker cp verifier/. "$name:$dir"
 docker exec -u 0 -e PILOT_ENGINE="$engine" -e PILOT_TEST_PORT="$port" -e PILOT_TEST_READER=/run/mcp-reader \
   -e PILOT_TEST_CA="$dir/db-ca.pem" -e PILOT_TEST_OTHER_CA="$dir/other-ca.pem" \
+  -e PILOT_TEST_WRONG_HOST="$wrong_db_host" \
   -e PILOT_TEST_BRIDGE="$dir/bridge" -e PILOT_TEST_URL_CERT="$dir/url.crt" -e PILOT_TEST_URL_KEY="$dir/url.key" \
   "$name" "$dir/pilot.test" -test.v -test.run '^TestPackagedPilot$' -test.timeout 2m
