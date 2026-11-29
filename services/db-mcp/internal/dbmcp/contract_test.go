@@ -187,14 +187,44 @@ func TestMySQLNullOrderingForAliases(t *testing.T) {
 			"SELECT state, COUNT(*) AS watts FROM readings GROUP BY state ORDER BY watts ASC NULLS LAST",
 			"(COUNT(*) IS NULL) ASC, `watts` ASC",
 		},
-		{
-			"SELECT COUNT(*) AS n, state AS n FROM readings GROUP BY state ORDER BY n DESC NULLS FIRST",
-			"(COUNT(*) IS NULL) DESC, `n` DESC",
-		},
 	} {
 		stmt, err := compileSQL(target, tc.query, nil, 2)
 		if err != nil || !strings.HasSuffix(stmt.text, " ORDER BY "+tc.order+" LIMIT 3") {
 			t.Errorf("%s: got %q (%v), want ORDER BY %s", tc.query, stmt.text, err, tc.order)
+		}
+	}
+}
+
+// PostgreSQL rejects an ORDER BY name shared by different selected expressions.
+// MySQL picks one by item kind and position, and its null test can bind to
+// another, so the compiler refuses the name on both engines.
+func TestAmbiguousOrderLabels(t *testing.T) {
+	cat := demoCatalog(t)
+	for _, engine := range []string{"postgres", "mysql"} {
+		target := cat.byName["demo-"+engine]
+		for _, query := range []string{
+			"SELECT COUNT(*) AS n, state AS n FROM readings GROUP BY state ORDER BY n",
+			"SELECT state AS n, COUNT(*) AS n FROM readings GROUP BY state ORDER BY n DESC NULLS FIRST",
+			"SELECT watts AS n, sequence_no AS n FROM readings ORDER BY n ASC NULLS LAST",
+			"SELECT watts AS N, sequence_no AS n FROM readings ORDER BY n",
+			"SELECT watts, sequence_no AS watts FROM readings ORDER BY watts DESC NULLS FIRST",
+			"SELECT sequence_no AS watts, watts FROM readings ORDER BY watts",
+			"SELECT *, sequence_no AS watts FROM readings ORDER BY watts",
+		} {
+			if s, err := compileSQL(target, query, nil, 2); err != badSQL {
+				t.Errorf("%s %s: got %q (%v), want refusal", engine, query, s.text, err)
+			}
+		}
+		for _, query := range []string{
+			"SELECT watts AS n, watts AS N FROM readings ORDER BY n ASC NULLS LAST",
+			"SELECT watts, watts AS watts FROM readings ORDER BY watts DESC NULLS FIRST",
+			"SELECT COUNT(*) AS n, COUNT(*) AS n FROM readings ORDER BY n",
+			"SELECT COUNT(*) AS n, state AS n FROM readings GROUP BY state",
+			"SELECT COUNT(*) AS n, state AS n FROM readings GROUP BY state ORDER BY state",
+		} {
+			if _, err := compileSQL(target, query, nil, 2); err != nil {
+				t.Errorf("%s %s: %v", engine, query, err)
+			}
 		}
 	}
 }

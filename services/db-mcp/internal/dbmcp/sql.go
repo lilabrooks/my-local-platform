@@ -111,6 +111,14 @@ func (c *compiler) field(raw string, allowed []string) (string, error) {
 	}
 	return "", badSQL
 }
+
+// label compares quoted output names. MySQL column labels ignore case.
+func (c *compiler) label(quoted string) string {
+	if c.target.Engine == "mysql" {
+		return strings.ToLower(quoted)
+	}
+	return quoted
+}
 func compileSQL(t *Target, source string, params []any, cap int) (statement, error) {
 	if len(source) == 0 || len(source) > 8000 || len(params) > 100 || cap < 1 || cap > RowLimit {
 		return statement{}, badSQL
@@ -155,7 +163,17 @@ func compileSQL(t *Target, source string, params []any, cap int) (statement, err
 		return statement{}, err
 	}
 	orderable := slices.Clone(c.fields)
-	mysqlAliasValues := make(map[string]string)
+	// Each output label maps to the selected expression it names. Repeating the
+	// same expression under one label is unambiguous on both engines.
+	const ambiguous = ""
+	outputs := make(map[string]string)
+	output := func(label, expr string) {
+		key := c.label(label)
+		if prev, seen := outputs[key]; seen && prev != expr {
+			expr = ambiguous
+		}
+		outputs[key] = expr
+	}
 	var columns []string
 	for _, item := range q.Columns {
 		if item.Star {
@@ -164,6 +182,7 @@ func compileSQL(t *Target, source string, params []any, cap int) (statement, err
 			}
 			for _, f := range c.fields {
 				columns = append(columns, c.quote(f))
+				output(c.quote(f), c.quote(f))
 			}
 			continue
 		}
@@ -173,6 +192,9 @@ func compileSQL(t *Target, source string, params []any, cap int) (statement, err
 			if err != nil {
 				return statement{}, err
 			}
+			if item.Alias == "" {
+				output(expr, expr)
+			}
 		}
 		if item.Alias != "" {
 			alias, err := c.name(item.Alias)
@@ -180,18 +202,8 @@ func compileSQL(t *Target, source string, params []any, cap int) (statement, err
 				return statement{}, err
 			}
 			orderable = append(orderable, alias)
-			quotedAlias := c.quote(alias)
-			if t.Engine == "mysql" {
-				key := strings.ToLower(quotedAlias)
-				// MySQL prefers an aggregate alias when a selected column has the
-				// same label. Other ambiguous output names are checked by ORDER BY.
-				if item.Count {
-					mysqlAliasValues[key] = "COUNT(*)"
-				} else if mysqlAliasValues[key] != "COUNT(*)" {
-					mysqlAliasValues[key] = c.quote(object) + "." + expr
-				}
-			}
-			expr += " AS " + quotedAlias
+			output(c.quote(alias), expr)
+			expr += " AS " + c.quote(alias)
 		}
 		columns = append(columns, expr)
 	}
@@ -225,6 +237,13 @@ func compileSQL(t *Target, source string, params []any, cap int) (statement, err
 			if err != nil {
 				return statement{}, err
 			}
+			// PostgreSQL rejects a bare name shared by different selected
+			// expressions. MySQL picks one, and can bind the null test below to
+			// another, so refuse the name on both engines.
+			named, isOutput := outputs[c.label(f)]
+			if isOutput && named == ambiguous {
+				return statement{}, badSQL
+			}
 			direction := "ASC"
 			if strings.EqualFold(term.Direction, "DESC") {
 				direction = "DESC"
@@ -237,11 +256,13 @@ func compileSQL(t *Target, source string, params []any, cap int) (statement, err
 					// MySQL already sorts NULL first in ascending order and last in
 					// descending order. Add the null test only to reverse that, so a
 					// default placement can still read an index in order.
-					// A bare ORDER BY name can denote an output alias, while the
+					// A bare ORDER BY name denotes the selected expression, while the
 					// same name inside IS NULL can bind to a different input column.
 					value := f
-					if source, ok := mysqlAliasValues[strings.ToLower(f)]; ok {
-						value = source
+					if named == "COUNT(*)" {
+						value = named
+					} else if isOutput && c.label(named) != c.label(f) {
+						value = c.quote(object) + "." + named
 					}
 					order = append(order, "("+value+" IS NULL) "+direction)
 				}

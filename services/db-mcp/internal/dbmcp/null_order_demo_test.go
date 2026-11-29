@@ -40,6 +40,7 @@ func TestDemoNullOrdering(t *testing.T) {
 				{"id AS reading, reading AS orig", "ORDER BY reading DESC NULLS LAST LIMIT 5", "[[10,1],[9,0],[8,null],[7,1],[6,0]]"},
 				{"reading AS Id, id AS orig", "ORDER BY iD DESC NULLS FIRST, orig ASC LIMIT 3", "[[null,4],[null,8],[2,2]]"},
 				{"reading AS bucket, COUNT(*) AS reading", "GROUP BY reading ORDER BY reading ASC NULLS LAST, bucket ASC NULLS FIRST LIMIT 3", "[[null,2],[2,2],[0,3]]"},
+				{"reading AS n, reading AS N", "ORDER BY n DESC NULLS FIRST LIMIT 3", "[[null,null],[null,null],[2,2]]"},
 			} {
 				t.Run(tc.columns+" "+tc.order, func(t *testing.T) {
 					query := "SELECT " + tc.columns + " FROM null_order_rows " + tc.order
@@ -47,12 +48,18 @@ func TestDemoNullOrdering(t *testing.T) {
 					checkJSON(t, body["rows"], tc.rows)
 				})
 			}
-			if target.Engine == "mysql" {
-				// An aggregate and a column can share a label in MySQL. A bare
-				// ORDER BY n resolves to the aggregate in this grouped query.
-				query := "SELECT COUNT(*) AS n, reading AS n FROM null_order_rows GROUP BY reading ORDER BY n ASC NULLS LAST, reading ASC LIMIT 3"
-				body := client.call(t, scoped.Name, "run_sql", document{"target": scoped.Name, "database": scoped.Database, "sql": query}, true)
-				checkJSON(t, body["rows"], "[[2,null],[2,2],[3,0]]")
+			// MySQL binds a shared name to the first computed item, so these
+			// returned rows that ignored the requested NULL placement. PostgreSQL
+			// reports the same names as ambiguous. Both are refused before SQL runs.
+			for _, tc := range []struct{ columns, order string }{
+				{"COUNT(*) AS n, reading AS n", "GROUP BY reading ORDER BY n ASC NULLS LAST LIMIT 3"},
+				{"reading AS n, COUNT(*) AS n", "GROUP BY reading ORDER BY n ASC NULLS LAST LIMIT 3"},
+				{"reading AS n, id AS n", "ORDER BY n DESC NULLS FIRST LIMIT 3"},
+				{"reading, id AS reading", "ORDER BY reading DESC NULLS FIRST LIMIT 3"},
+				{"id AS reading, reading", "ORDER BY reading DESC NULLS FIRST LIMIT 3"},
+			} {
+				query := "SELECT " + tc.columns + " FROM null_order_rows " + tc.order
+				client.call(t, scoped.Name, "run_sql", document{"target": scoped.Name, "database": scoped.Database, "sql": query}, false)
 			}
 			checkBoundaryAudit(t, client, "null_order_rows")
 		})
