@@ -80,6 +80,7 @@ func TestPackagedPilot(t *testing.T) {
 	if lookups != 1 {
 		t.Fatal("observer or other target reached reader credential")
 	}
+	counts := checkDataset(t, engine, reader, readerARN, tool)
 	refusal := toolCall(t, reader, tool, excludedArgs, "refused")
 
 	// Allow the same object in a test catalog while retaining the database user's real grants.
@@ -134,6 +135,9 @@ func TestPackagedPilot(t *testing.T) {
 		wrongName["request_id"].(string):    {readerARN, tool, "unavailable"},
 		afterName["request_id"].(string):    {readerARN, tool, "ok"},
 	}
+	for id, event := range counts {
+		wantExecutor[id] = event
+	}
 	assertReadAudit(t, &executorLog, wantExecutor)
 	wantRouter := maps.Clone(wantExecutor)
 	wantRouter[readerID["request_id"].(string)] = auditIdentity{readerARN, "whoami", "ok"}
@@ -145,7 +149,8 @@ func TestPackagedPilot(t *testing.T) {
 	assertReadAudit(t, &routerLog, wantRouter)
 	for _, log := range []string{routerLog.String(), executorLog.String()} {
 		if strings.Contains(log, "SELECT") || strings.Contains(log, `"ready"`) ||
-			strings.Contains(log, "[[32]]") || strings.Contains(log, `"count":32`) {
+			strings.Contains(log, "[[32]]") || strings.Contains(log, `"count":32`) || strings.Contains(log, "scale-07") ||
+			strings.Contains(log, "[[131136]]") || strings.Contains(log, `"count":131136`) {
 			t.Fatal("query payload appears in audit")
 		}
 	}
@@ -204,6 +209,55 @@ func checkPeerCertificate(t *testing.T, engine Engine, host string, port int, ca
 	if out, err := verify("-verify_hostname", alias); err == nil || !strings.Contains(out, "hostname mismatch") {
 		t.Fatal("native TLS did not report the expected hostname mismatch on that same socket")
 	}
+}
+
+// Read the canonical fixture before its owner can append the optional local cohort.
+// Both client transports use the same production router and view-only executor.
+func checkDataset(t *testing.T, engine Engine, reader *mcp.ClientSession, caller, tool string) map[string]auditIdentity {
+	t.Helper()
+	type sample struct {
+		label  string
+		where  string
+		filter map[string]any
+		want   int
+	}
+	var samples []sample
+	switch os.Getenv("PILOT_TEST_DATASET") {
+	case "", "canonical":
+		samples = []sample{{"total", "", nil, 64}}
+	case "scale":
+		samples = []sample{
+			{"total", "", nil, 131136},
+			{"appended", " WHERE state='scale'", map[string]any{"state": "scale"}, 131072},
+			{"scale-07", " WHERE station='scale-07'", map[string]any{"station": "scale-07"}, 8192},
+			{"sequence 81", " WHERE sequence_no=81", map[string]any{"sequence_no": 81}, 1},
+		}
+	default:
+		t.Fatal("expected the canonical or scale rehearsal dataset")
+	}
+	receipts := make(map[string]auditIdentity, len(samples))
+	for _, s := range samples {
+		args := map[string]any{"target": engine.Target(), "database": "meter_demo"}
+		if engine == MongoDB {
+			args["collection"] = "readings"
+			if s.filter != nil {
+				args["filter"] = s.filter
+			}
+		} else {
+			args["sql"] = "SELECT COUNT(*) FROM readings" + s.where
+		}
+		payload, err := json.Marshal(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := toolCall(t, reader, tool, string(payload), "ok")
+		if !hasFixtureCount(engine, result, s.want) {
+			t.Fatalf("%s: expected count %d", s.label, s.want)
+		}
+		receipts[result["request_id"].(string)] = auditIdentity{caller, tool, "ok"}
+		t.Logf("signed %s count = %d", s.label, s.want)
+	}
+	return receipts
 }
 
 type auditIdentity struct{ caller, operation, outcome string }

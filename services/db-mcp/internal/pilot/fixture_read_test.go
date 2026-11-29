@@ -2,6 +2,7 @@ package pilot
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -18,11 +19,15 @@ func fixtureRead(engine Engine) (tool, count, excluded string) {
 }
 
 func hasKnownCount(engine Engine, body map[string]any) bool {
+	return hasFixtureCount(engine, body, 32)
+}
+
+func hasFixtureCount(engine Engine, body map[string]any, want int) bool {
 	if engine == MongoDB {
-		return body["count"] == float64(32)
+		return body["count"] == float64(want)
 	}
 	rows, _ := json.Marshal(body["rows"])
-	return string(rows) == "[[32]]"
+	return string(rows) == fmt.Sprintf("[[%d]]", want)
 }
 
 func TestPilotEngineSelection(t *testing.T) {
