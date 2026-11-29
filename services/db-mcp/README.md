@@ -151,9 +151,13 @@ Drivers can receive a full native row or batch before the response is sized.
 
 A JSON object such as `{"unavailable_value":"non_scalar"}` marks a withheld
 field. Other reasons are `non_finite`, `invalid_text` and `ambiguous_date`
-for MySQL's zero time. Null and the literal text `[non-scalar]` retain their
-ordinary meanings. Large integer tokens require a client that parses them
-exactly. SQL DECIMAL and NUMERIC values delivered as text preserve their digits.
+when the MySQL driver returns a zero Go time. Clients upgrading from older
+versions can receive a marker object where they previously received null,
+the string `[non-scalar]` or Unicode replacement text. Handle the object
+before decoding a scalar. SQL null, the literal string `[non-scalar]` and a
+genuine Unicode replacement character retain their ordinary meanings. Large
+integer tokens require a client that parses them exactly. SQL DECIMAL and
+NUMERIC values delivered as text preserve their digits.
 
 Both stdio modes accept up to 64 KiB of encoded tool arguments, including
 whitespace and escapes. Larger arguments return an MCP tool error with code
