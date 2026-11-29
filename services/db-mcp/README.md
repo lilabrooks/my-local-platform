@@ -16,6 +16,9 @@ The local demo operator uses Docker and separate owner credentials to seed
 and remove the fixtures. A person's separate database, host or AWS privileges
 are governed by those systems.
 
+For the local request path and the signed AWS pilot, see the
+[architecture diagram and walkthrough](architecture.md).
+
 ## Download the standalone starter
 
 Download `db-mcp-starter.tar.gz` and `db-mcp-starter.tar.gz.sha256` from
