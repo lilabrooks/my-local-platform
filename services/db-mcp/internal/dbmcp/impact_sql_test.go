@@ -29,7 +29,36 @@ func (f *impactFixture) tempCounters(t *testing.T, ctx context.Context) map[stri
 	return map[string]int64{keys[0]: first, keys[1]: second}
 }
 
-func (f *impactFixture) sqlEvidence(t *testing.T) {
+func (f *impactFixture) sqlSessionID(t *testing.T, ctx context.Context, db *sql.DB) int {
+	t.Helper()
+	query := "SELECT pg_backend_pid()"
+	if f.target.Engine == "mysql" {
+		query = "SELECT PS_CURRENT_THREAD_ID()"
+	}
+	var id int
+	if err := db.QueryRowContext(ctx, query).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+type impactUpdate struct {
+	WriteUS int64 `json:"app_write_us"`
+	ReadUS  int64 `json:"app_readback_us"`
+	Tick    int   `json:"committed_tick"`
+}
+
+func (f *impactFixture) timedUpdate(ctx context.Context) (impactUpdate, error) {
+	start := time.Now()
+	if err := f.writeTick(ctx, false); err != nil {
+		return impactUpdate{}, err
+	}
+	written := time.Now()
+	tick, err := f.readTick(ctx)
+	return impactUpdate{written.Sub(start).Microseconds(), time.Since(written).Microseconds(), tick}, err
+}
+
+func (f *impactFixture) sqlEvidence(t *testing.T, appID int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -48,15 +77,8 @@ func (f *impactFixture) sqlEvidence(t *testing.T) {
 		}
 	}
 	migrator := newBaselineObserver(t, ctx, f.target)
-	idQuery := "SELECT pg_backend_pid()"
-	if f.target.Engine == "mysql" {
-		idQuery = "SELECT PS_CURRENT_THREAD_ID()"
-	}
-	var ddlID int
-	if err := migrator.db.QueryRowContext(ctx, idQuery).Scan(&ddlID); err != nil {
-		t.Fatal(err)
-	}
-	f.measureDDL(t, ctx, migrator.db, ddlID, 0)
+	ddlID := f.sqlSessionID(t, ctx, migrator.db)
+	f.measureDDL(t, ctx, migrator.db, ddlID, 0, appID)
 	f.exec(t, "ALTER TABLE impact_events DROP COLUMN impact_probe")
 
 	maintenance := func() int64 {
@@ -88,14 +110,16 @@ func (f *impactFixture) sqlEvidence(t *testing.T) {
 		}
 		impactLog(t, f.target.Engine, "reader_relation_locks", relations)
 	}
-	if err := f.writeTick(ctx, false); err != nil {
-		t.Fatal(err)
+	control, err := f.timedUpdate(ctx)
+	if err != nil || control.Tick != tickBefore+1 {
+		t.Fatal("update beside reader", control, err)
 	}
-	if n, err := f.readTick(ctx); err != nil || n != tickBefore+1 {
-		t.Fatal("overlapping committed update", n, err)
-	}
+	impactLog(t, f.target.Engine, "application_beside_reader", control)
 	during := maintenance()
-	f.measureDDL(t, ctx, migrator.db, ddlID, readerID)
+	queued := f.measureDDL(t, ctx, migrator.db, ddlID, readerID, appID)
+	if queued.Tick != control.Tick+1 {
+		t.Fatal("update behind migration did not commit", queued)
+	}
 	r := <-read
 	result := f.client.checkResult(t, f.target.Name, gate.tool, "ok", r.result, r.err)
 	checkJSON(t, result["rows"], gate.want)
@@ -157,22 +181,35 @@ func (f *impactFixture) activeReader(t *testing.T, ctx context.Context) int {
 	return 0
 }
 
-func (f *impactFixture) measureDDL(t *testing.T, ctx context.Context, db *sql.DB, ddlID, readerID int) {
-	t.Helper()
-	query := "SELECT EXISTS(SELECT FROM pg_locks WHERE pid=$1 AND NOT granted)"
+// The first result identifies the migration waiting on the MCP reader. The
+// second identifies the app waiting on that migration (Postgres), or its
+// pending write lock on that same table (MySQL).
+func (f *impactFixture) migrationLocks(ctx context.Context, ddlID, readerID, appID int) (bool, bool, error) {
+	query := "SELECT EXISTS(SELECT FROM pg_locks WHERE pid=$1 AND NOT granted), false"
 	args := []any{ddlID}
 	if readerID != 0 {
-		query = "SELECT $2::int=ANY(pg_blocking_pids($1))"
-		args = append(args, readerID)
+		query = "SELECT $2::int=ANY(pg_blocking_pids($1)), $1::int=ANY(pg_blocking_pids($3))"
+		args = append(args, readerID, appID)
 	}
 	if f.target.Engine == "mysql" {
-		query = `SELECT EXISTS(SELECT 1 FROM performance_schema.metadata_locks w WHERE w.owner_thread_id=? AND w.lock_status='PENDING' AND w.object_name='impact_events')`
+		query = `SELECT EXISTS(SELECT 1 FROM performance_schema.metadata_locks WHERE owner_thread_id=? AND lock_status='PENDING'
+			AND lock_type='EXCLUSIVE' AND object_schema=DATABASE() AND object_name='impact_events'), false`
 		if readerID != 0 {
 			query = `SELECT EXISTS(SELECT 1 FROM performance_schema.metadata_locks w JOIN performance_schema.metadata_locks r
 				ON w.object_type=r.object_type AND w.object_schema=r.object_schema AND w.object_name=r.object_name
-				WHERE w.owner_thread_id=? AND r.owner_thread_id=? AND w.lock_status='PENDING' AND r.lock_status='GRANTED' AND w.object_name='impact_events')`
+				WHERE w.owner_thread_id=? AND r.owner_thread_id=? AND w.lock_status='PENDING' AND w.lock_type='EXCLUSIVE'
+				AND r.lock_status='GRANTED' AND r.lock_type='SHARED_READ' AND w.object_schema=DATABASE() AND w.object_name='impact_events'),
+				EXISTS(SELECT 1 FROM performance_schema.metadata_locks WHERE owner_thread_id=? AND lock_status='PENDING'
+				AND lock_type='SHARED_WRITE' AND object_schema=DATABASE() AND object_name='impact_events')`
 		}
 	}
+	var ddlWaiting, appWaiting bool
+	err := f.sql.QueryRowContext(ctx, query, args...).Scan(&ddlWaiting, &appWaiting)
+	return ddlWaiting, appWaiting, err
+}
+
+func (f *impactFixture) measureDDL(t *testing.T, ctx context.Context, db *sql.DB, ddlID, readerID, appID int) impactUpdate {
+	t.Helper()
 	var elapsed time.Duration
 	var ddlErr error
 	done := make(chan struct{})
@@ -183,24 +220,43 @@ func (f *impactFixture) measureDDL(t *testing.T, ctx context.Context, db *sql.DB
 		elapsed = time.Since(start)
 	}()
 	defer func() { <-done }()
+	var appDone chan struct{}
+	var update impactUpdate
+	var updateErr error
+	defer func() {
+		if appDone != nil {
+			<-appDone
+		}
+	}()
 	var firstConfirmed, lastProbeStart time.Time
-	samples, blocked := 0, 0
+	samples, blocked, chain := 0, 0, 0
+	var samplerSawWait bool
 	for {
 		select {
 		case <-done:
 			if ddlErr != nil {
 				t.Fatal(ddlErr)
 			}
-			if readerID != 0 && blocked < 2 {
-				t.Fatal("could not witness the MCP reader blocking the migration")
+			result := document{"with_reader": readerID != 0, "elapsed_us": elapsed.Microseconds(), "observations": samples, "blocked_observations": blocked, "observed_wait_lower_us": max(int64(0), lastProbeStart.Sub(firstConfirmed).Microseconds())}
+			if readerID != 0 {
+				if appDone == nil || chain == 0 || !samplerSawWait {
+					t.Fatal("missing reader, migration and application lock evidence", blocked, chain, samplerSawWait)
+				}
+				<-appDone
+				if updateErr != nil {
+					t.Fatal(updateErr)
+				}
+				result["queued_application"] = update
+				result["chain_observations"] = chain
+				result["cohort_sampler_saw_app_wait"] = samplerSawWait
 			}
-			impactLog(t, f.target.Engine, "migration", document{"with_reader": readerID != 0, "elapsed_us": elapsed.Microseconds(), "observations": samples, "blocked_observations": blocked, "observed_wait_lower_us": max(int64(0), lastProbeStart.Sub(firstConfirmed).Microseconds())})
-			return
+			impactLog(t, f.target.Engine, "migration", result)
+			return update
 		default:
 		}
 		probeStart := time.Now()
-		var waiting bool
-		if err := f.sql.QueryRowContext(ctx, query, args...).Scan(&waiting); err != nil {
+		waiting, appWaiting, err := f.migrationLocks(ctx, ddlID, readerID, appID)
+		if err != nil {
 			t.Fatal(err)
 		}
 		samples++
@@ -210,6 +266,22 @@ func (f *impactFixture) measureDDL(t *testing.T, ctx context.Context, db *sql.DB
 			}
 			lastProbeStart = probeStart
 			blocked++
+			if readerID != 0 && blocked == 2 {
+				appDone = make(chan struct{})
+				go func() {
+					defer close(appDone)
+					update, updateErr = f.timedUpdate(ctx)
+				}()
+			}
+			if appWaiting {
+				chain++
+				if !samplerSawWait {
+					samplerSawWait, err = f.appLockPending(ctx, appID)
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
 		}
 		time.Sleep(5 * time.Millisecond)
 	}

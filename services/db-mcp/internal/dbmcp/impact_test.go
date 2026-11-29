@@ -109,15 +109,6 @@ func (f *impactFixture) watchSQL(ctx context.Context, appID int) func() (impactW
 		defer close(done)
 		tick := time.NewTicker(5 * time.Millisecond)
 		defer tick.Stop()
-		query := "SELECT EXISTS(SELECT FROM pg_locks WHERE pid=$1 AND NOT granted)"
-		if f.target.Engine == "mysql" {
-			query = `SELECT EXISTS(SELECT 1 FROM performance_schema.metadata_locks WHERE owner_thread_id=? AND lock_status='PENDING')
-				OR EXISTS(SELECT 1 FROM performance_schema.data_lock_waits WHERE requesting_thread_id=?)`
-		}
-		args := []any{appID}
-		if f.target.Engine == "mysql" {
-			args = append(args, appID)
-		}
 		for {
 			select {
 			case <-stop:
@@ -127,7 +118,7 @@ func (f *impactFixture) watchSQL(ctx context.Context, appID int) func() (impactW
 				return
 			case <-tick.C:
 				var pending bool
-				err = f.sql.QueryRowContext(ctx, query, args...).Scan(&pending)
+				pending, err = f.appLockPending(ctx, appID)
 				if err != nil {
 					return
 				}
@@ -139,6 +130,19 @@ func (f *impactFixture) watchSQL(ctx context.Context, appID int) func() (impactW
 		}
 	}()
 	return func() (impactWaits, error) { close(stop); <-done; return waits, err }
+}
+
+func (f *impactFixture) appLockPending(ctx context.Context, appID int) (bool, error) {
+	var pending bool
+	query := "SELECT EXISTS(SELECT FROM pg_locks WHERE pid=$1 AND NOT granted)"
+	args := []any{appID}
+	if f.target.Engine == "mysql" {
+		query = `SELECT EXISTS(SELECT 1 FROM performance_schema.metadata_locks WHERE owner_thread_id=? AND lock_status='PENDING')
+			OR EXISTS(SELECT 1 FROM performance_schema.data_lock_waits WHERE requesting_thread_id=?)`
+		args = append(args, appID)
+	}
+	err := f.sql.QueryRowContext(ctx, query, args...).Scan(&pending)
+	return pending, err
 }
 
 type mongoWaits struct{ Count, Micros int64 }
@@ -176,6 +180,8 @@ type impactBlock struct {
 	MCPUS     []int64          `json:"mcp_us,omitempty"`
 	Overlap   int              `json:"client_intervals_overlapped"`
 	ElapsedUS int64            `json:"workload_us"`
+	LateSlots int              `json:"overdue_at_previous_round_end"`
+	MaxLagUS  int64            `json:"max_round_start_lag_us"`
 	Temp      map[string]int64 `json:"database_temp_delta,omitempty"`
 	SQL       *impactWaits     `json:"sql_app_locks,omitempty"`
 	Mongo     *mongoWaits      `json:"mongo_collection_wait_delta,omitempty"`
@@ -217,7 +223,12 @@ func (f *impactFixture) cohort(t *testing.T, block, appID int, container string)
 	queries := f.queries()
 	begin := time.Now()
 	for i := 0; i < 20; i++ {
-		time.Sleep(time.Until(begin.Add(time.Duration(i) * 15 * time.Millisecond)))
+		due := begin.Add(time.Duration(i) * 15 * time.Millisecond)
+		if i > 0 && time.Now().After(due) {
+			m.LateSlots++
+		}
+		time.Sleep(time.Until(due))
+		m.MaxLagUS = max(m.MaxLagUS, time.Since(due).Microseconds())
 		q := queries[i%len(queries)]
 		var pending <-chan impactReply
 		if withMCP {
@@ -297,13 +308,7 @@ func TestDemoApplicationImpact(t *testing.T) {
 			}
 			appID := 0
 			if f.sql != nil {
-				identity := "SELECT pg_backend_pid()"
-				if target.Engine == "mysql" {
-					identity = "SELECT PS_CURRENT_THREAD_ID()"
-				}
-				if err := f.app.db.QueryRowContext(t.Context(), identity).Scan(&appID); err != nil {
-					t.Fatal(err)
-				}
+				appID = f.sqlSessionID(t, t.Context(), f.app.db)
 			}
 			container := ""
 			if os.Getenv("MLP_IMPACT_CGROUP") == "1" {
@@ -317,7 +322,7 @@ func TestDemoApplicationImpact(t *testing.T) {
 				f.cohort(t, block, appID, container)
 			}
 			if f.sql != nil {
-				f.sqlEvidence(t)
+				f.sqlEvidence(t, appID)
 			} else {
 				f.mongoEvidence(t)
 			}
