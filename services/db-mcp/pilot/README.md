@@ -50,6 +50,26 @@ another target and the failed read with an unrelated CA. Teardown checks
 the container, its volumes and the temporary files.
 [Local results and AWS evidence limits](../validation/2026-11-29-signed-pilot-engines.md)
 
+To exercise the signed client with a larger dataset, run the following from
+the source checkout or extracted starter on a local Docker socket.
+
+```sh
+(
+  set -e
+  for engine in mysql postgres mongodb; do
+    PILOT_ENGINE="$engine" PILOT_LOCAL_SCALE=1 bash services/db-mcp/pilot/rehearse.sh
+  done
+)
+```
+
+After the signed client verifies 32 ready readings out of 64, the local fixture
+owner appends 131,072 records behind the same reader view. A fresh native
+reader and the compiled signed client check 131,136 total, 32 ready, 131,072
+in the added cohort, 8,192 at station `scale-07` and one with sequence 81.
+The observer and the database reader keep their existing grants. The larger
+cohort lives in that run's temporary volume. The AWS package contains the
+64-record bootstrap.
+
 Both the router and the executor reserve audit capacity before sending work
 downstream. An entitled caller receives `unavailable` if either component
 cannot record its outcome. An executor `ok` record can precede a router

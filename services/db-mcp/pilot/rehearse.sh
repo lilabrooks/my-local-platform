@@ -10,6 +10,16 @@ case "$engine" in
   mongodb) port=27017 ;;
   *) echo "PILOT_ENGINE must be mysql, postgres or mongodb" >&2; exit 2 ;;
 esac
+scale=${PILOT_LOCAL_SCALE-0}
+case "$scale" in
+  0) ;;
+  1)
+    endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
+    [[ $endpoint == unix://* && ${DOCKER_HOST:-unix://} == unix://* ]] ||
+      { echo "the scale rehearsal requires a local Docker socket" >&2; exit 2; }
+    ;;
+  *) echo "PILOT_LOCAL_SCALE must be 0 or 1" >&2; exit 2 ;;
+esac
 work=$(mktemp -d)
 work=$(cd "$work" && pwd -P)
 name="mlp-db-mcp-test-$(openssl rand -hex 8)"
@@ -66,7 +76,7 @@ export PILOT_TEST_PORT=${binding##*:} PILOT_TEST_CA="$work/$ca" PILOT_TEST_READE
 mkdir -m 700 "$work/unrelated"
 (cd "$work/unrelated" && bash "$root/services/db-mcp/pilot/certificates.sh" "$engine")
 export PILOT_TEST_OTHER_CA="$work/unrelated/$ca"
-go -C "$root/services/db-mcp" test -race -tags=integration -count=1 -timeout=2m -v -run '^TestPackagedPilot$' ./internal/pilot
+PILOT_TEST_DATASET=canonical go -C "$root/services/db-mcp" test -race -tags=integration -count=1 -timeout=2m -v -run '^TestPackagedPilot$' ./internal/pilot
 
 # Launch the actual stdio CLI against a loopback HTTPS endpoint inside this
 # disposable Linux container. No host DNS, trust store or AWS profile changes.
@@ -81,7 +91,14 @@ cp "$PILOT_TEST_OTHER_CA" verifier/other-ca.pem
 dir=/tmp/mcp-local-verifier
 docker exec -u 0 "$name" sh -ec 'mkdir -m 700 "$1"; printf "127.0.0.1 %s\n" "$2" >> /etc/hosts' sh "$dir" "$host"
 docker cp verifier/. "$name:$dir"
-docker exec -u 0 -e PILOT_ENGINE="$engine" -e PILOT_TEST_PORT="$port" -e PILOT_TEST_READER=/run/mcp-reader \
-  -e PILOT_TEST_CA="$dir/db-ca.pem" -e PILOT_TEST_OTHER_CA="$dir/other-ca.pem" \
-  -e PILOT_TEST_BRIDGE="$dir/bridge" -e PILOT_TEST_URL_CERT="$dir/url.crt" -e PILOT_TEST_URL_KEY="$dir/url.key" \
-  "$name" "$dir/pilot.test" -test.v -test.run '^TestPackagedPilot$' -test.timeout 2m
+check_compiled() {
+  docker exec -u 0 -e PILOT_ENGINE="$engine" -e PILOT_TEST_DATASET="$1" -e PILOT_TEST_PORT="$port" \
+    -e PILOT_TEST_READER=/run/mcp-reader -e PILOT_TEST_CA="$dir/db-ca.pem" -e PILOT_TEST_OTHER_CA="$dir/other-ca.pem" \
+    -e PILOT_TEST_BRIDGE="$dir/bridge" -e PILOT_TEST_URL_CERT="$dir/url.crt" -e PILOT_TEST_URL_KEY="$dir/url.key" \
+    "$name" "$dir/pilot.test" -test.v -test.run '^TestPackagedPilot$' -test.timeout 2m
+}
+check_compiled canonical
+if [[ $scale == 1 ]]; then
+  bash "$root/services/db-mcp/pilot/local-scale.sh" "$engine" "$name"
+  check_compiled scale
+fi
