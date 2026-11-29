@@ -22,7 +22,8 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 bin/db-mcp-fixtures -root . up
 go -C services/db-mcp test -tags=integration -count=1 -v \
-  -run '^TestDemo(Stdio|NativeGrants)$' ./internal/dbmcp | tee "$results"
-# go test accepts a filter that matched zero tests. Require both live proofs.
+  -run '^TestDemo(Stdio|NativeGrants|FixtureVolumeInventory)$' ./internal/dbmcp | tee "$results"
+# go test accepts a filter that matched zero tests. Require each live check.
 grep -q '^--- PASS: TestDemoStdio (' "$results"
 grep -q '^--- PASS: TestDemoNativeGrants (' "$results"
+grep -q '^--- PASS: TestDemoFixtureVolumeInventory (' "$results"

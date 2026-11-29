@@ -1,2 +1,6 @@
 /bin/
 /local/tmp/
+/services/db-mcp/mlp-db-mcp
+/services/db-mcp/db-mcp-fixtures
+*.pem
+*.key

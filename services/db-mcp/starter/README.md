@@ -14,25 +14,39 @@ systems.
 
 ## Run the demo
 
-Use macOS or Linux with Go 1.27, Make, Bash and a running Docker engine with
-Compose. The first run downloads Go dependencies and the pinned database
-images. Leave loopback ports 58432, 58306 and 58017 free. Run one demo at a
-time from a freshly extracted directory.
+Get the tarball and its `.sha256` file from the selected starter version on
+[GitHub Releases](https://github.com/lilabrooks/my-local-platform/releases).
+Before the first release, use a successful maintainer-dispatched **Database
+MCP starter** run on `main`. Its **db-mcp-starter** Actions artifact requires
+sign-in with repository read access and expires under the repository's
+retention policy (90 days by default). Pull-request artifacts are review builds.
 
-With the archive and its companion checksum in the same directory, verify
-and unpack the download.
+Use macOS or Linux with Go 1.27, Make, Bash, a running Docker engine with
+Compose, gzip-capable `tar` and either `shasum` or `sha256sum`. For an
+Actions download, unzip the ZIP first. Leave loopback ports 58432, 58306
+and 58017 free. The first demo downloads Go dependencies and pinned images.
+
+Set `STARTER_SHA256` in Bash to the **tarball** digest from the release
+notes or the run's **Package the committed source** step. The companion
+checksum detects corruption. Copying the expected digest from the GitHub
+publication lets you also verify the downloaded pair against that source.
+Run this in a fresh directory containing the tarball and checksum.
 
 ```bash
-shasum -a 256 -c db-mcp-starter.tar.gz.sha256 &&
-  tar -xzf db-mcp-starter.tar.gz &&
+(
+  set -euo pipefail
+  digest=${STARTER_SHA256:?set STARTER_SHA256 to the tarball digest from GitHub}
+  check=(sha256sum -c)
+  if command -v shasum >/dev/null; then check=(shasum -a 256 -c); fi
+  printf '%s  db-mcp-starter.tar.gz\n' "$digest" | "${check[@]}" -
+  "${check[@]}" db-mcp-starter.tar.gz.sha256
+  tar -xzf db-mcp-starter.tar.gz
   cd db-mcp-starter
+  make demo
+)
 ```
 
-Start the demo from the extracted project root.
-
-```sh
-make demo
-```
+To repeat the demo from the verified, extracted project root, run `make demo`.
 
 The command builds the CLI, starts this directory's three disposable
 databases and launches the CLI over MCP stdio. It verifies the count of 32
@@ -50,8 +64,9 @@ from the same directory, followed by `bin/db-mcp-fixtures -root . verify-down`.
 
 Keep the directory layout, `LICENSE`, the credential ignore rules and
 `SOURCE_COMMIT` when importing the project into your team's repository.
-`SOURCE_COMMIT` identifies the full revision in
-`lilabrooks/my-local-platform`. The service README at `services/db-mcp/README.md`
+`SOURCE_COMMIT` records the full upstream revision supplied by the packager.
+Compare it with the release tag's commit or the selected run's full SHA.
+The service README at `services/db-mcp/README.md`
 describes the native grants, client configuration and scope of the AWS pilot.
 Its platform-wide Make targets run in the upstream checkout. This starter's
 `make demo` runs locally with the synthetic fixtures and requires no AWS account.

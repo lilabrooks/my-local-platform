@@ -18,30 +18,58 @@ are governed by those systems.
 
 ## Download the standalone starter
 
-Open the **db-mcp-starter** artifact in a passing PR's **ci** run, or in a
-passing **Database MCP starter** run on `main`. Download and unzip the artifact
-to get `db-mcp-starter.tar.gz` and its SHA-256 file. When a version is released,
-both files are available directly from [GitHub Releases](https://github.com/lilabrooks/my-local-platform/releases).
-With Go 1.27, Make, Bash and
-Docker Compose on macOS or Linux, run these commands in the download directory.
+Download `db-mcp-starter.tar.gz` and `db-mcp-starter.tar.gz.sha256` from
+the starter version you want on [GitHub Releases](https://github.com/lilabrooks/my-local-platform/releases).
+Before the first release, use the **db-mcp-starter** artifact from a
+successful maintainer-dispatched **Database MCP starter** run on `main`.
+Pull-request artifacts package the proposed head for code review.
+
+Actions artifacts require a GitHub sign-in with repository read access.
+Unzip the Actions download to get the two files. Artifacts expire under
+the repository's retention policy (90 days by default).
+[GitHub artifact downloads](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
+
+In Bash, set `STARTER_SHA256` to the **tarball** digest shown in the
+release notes or in the run's **Package the committed source** step.
+The companion checksum detects a damaged download. Checking the digest
+from GitHub also catches a tarball and checksum that were replaced together.
+`SOURCE_COMMIT` is the revision recorded by the same packager.
+
+Run this in the download directory on macOS or Linux with Go 1.27, Make,
+Bash, Docker Compose, gzip-capable `tar` and either `shasum` or `sha256sum`.
+Actions ZIP downloads also need an unzip tool. Leave loopback ports 58432,
+58306 and 58017 free.
 
 ```bash
-shasum -a 256 -c db-mcp-starter.tar.gz.sha256 &&
-  tar -xzf db-mcp-starter.tar.gz &&
-  cd db-mcp-starter &&
+(
+  set -euo pipefail
+  digest=${STARTER_SHA256:?set STARTER_SHA256 to the tarball digest from GitHub}
+  check=(sha256sum -c)
+  if command -v shasum >/dev/null; then check=(shasum -a 256 -c); fi
+  printf '%s  db-mcp-starter.tar.gz\n' "$digest" | "${check[@]}" -
+  "${check[@]}" db-mcp-starter.tar.gz.sha256
+  tar -xzf db-mcp-starter.tar.gz
+  cd db-mcp-starter
   make demo
+)
 ```
 
-This builds the MCP, queries PostgreSQL, MySQL and MongoDB over stdio and
-verifies cleanup. CI runs this command on a fresh runner using the downloaded
-archive. `SOURCE_COMMIT` records the PR head for a PR artifact and the
-selected ref's commit for a manual build. The source stays in this repository.
+The archive CI job verifies the companion checksum and source commit on a
+fresh runner and runs `make demo` from the downloaded files. The demo
+builds the MCP, queries all three engines and checks fixture cleanup.
 
-To publish a version, dispatch **Database MCP starter** on `main`. Once its
-archive demo passes, download that run's `db-mcp-starter` artifact and verify
-the checksum above. Read `db-mcp-starter/SOURCE_COMMIT` from the verified
-archive. Create the version tag at that full commit and attach the downloaded
-tarball and checksum unchanged to the GitHub Release. [Starter workflow](https://github.com/lilabrooks/my-local-platform/actions/workflows/db-mcp-starter.yml)
+### Publish a starter version
+
+1. Dispatch **Database MCP starter** on `main`. In the successful run,
+   confirm the event is `workflow_dispatch`, the branch is `main` and
+   **Test downloaded archive** passed. Record the run URL and its full commit SHA.
+2. Download that run's artifact. Use the tarball digest from **Package
+   the committed source** for the two checksum checks above. Confirm the extracted
+   `db-mcp-starter/SOURCE_COMMIT` matches the run's full SHA.
+3. Create a starter version tag such as `db-mcp-starter/v0.1.0` at that
+   exact commit. Attach the two downloaded files unchanged to the GitHub
+   Release. Include the run URL, commit and **tarball SHA-256** in its notes.
+   [Starter workflow](https://github.com/lilabrooks/my-local-platform/actions/workflows/db-mcp-starter.yml)
 
 ## Run the showcase
 

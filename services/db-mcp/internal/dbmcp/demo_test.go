@@ -253,6 +253,36 @@ func TestDemoNativeGrants(t *testing.T) {
 	t.Log("mongodb: native reader denied underlying reads and writes")
 }
 
+func TestDemoFixtureVolumeInventory(t *testing.T) {
+	project, err := fixture.Project("../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An image can add an anonymous volume that Compose's project filter misses.
+	format := `{{range .Mounts}}{{if eq .Type "volume"}}{{println .Name}}{{end}}{{end}}`
+	mounts, err := exec.CommandContext(t.Context(), "docker", "inspect", "--format", format,
+		project+"-postgres-1", project+"-mysql-1", project+"-mongo-1").Output()
+	if err != nil {
+		t.Fatalf("inspect fixture mounts: %v", err)
+	}
+	volumes := strings.Fields(string(mounts))
+	if len(volumes) == 0 {
+		t.Fatal("fixture containers have no volume mounts")
+	}
+	list, err := exec.CommandContext(t.Context(), "docker", "volume", "ls", "--quiet",
+		"--filter", "label=com.docker.compose.project="+project).Output()
+	if err != nil {
+		t.Fatalf("inspect project volume inventory: %v", err)
+	}
+	inventory := strings.Fields(string(list))
+	for _, volume := range volumes {
+		if !slices.Contains(inventory, volume) {
+			t.Fatalf("mounted volume %q is missing from the cleanup inventory", volume)
+		}
+	}
+	t.Logf("all %d fixture volume mounts are visible to the cleanup check", len(volumes))
+}
+
 func TestDemoSQLScalarTypes(t *testing.T) {
 	cat := demoCatalog(t)
 	for _, test := range []struct{ target, query string }{
