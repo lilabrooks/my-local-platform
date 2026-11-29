@@ -154,6 +154,7 @@ func TestDemoStdio(t *testing.T) {
 	checkJSON(t, c.call(t, mongoTarget, "mongo_find", with(args, order), true)["rows"], `[{"sequence_no":2},{"sequence_no":4}]`)
 	count := c.call(t, mongoTarget, "mongo_count", with(args, document{"filter": document{"state": "ready"}}), true)
 	checkJSON(t, count["count"], "32")
+	t.Log("mongodb: 32 ready readings through MCP")
 	zero := c.call(t, mongoTarget, "mongo_count", with(args, document{"filter": document{"watts": -1}}), true)
 	checkJSON(t, zero["count"], "0")
 	knownObjects = append(knownObjects, count["request_id"].(string), zero["request_id"].(string))
@@ -229,6 +230,7 @@ func TestDemoNativeGrants(t *testing.T) {
 			}
 			t.Fatalf("%s did not return a native permission denial: %v", target.Name, err)
 		}
+		t.Logf("%s: native reader denied underlying reads and writes", target.Engine)
 	}
 	opts, err := mongoOptions(cat.byName["demo-mongo"])
 	if err != nil {
@@ -248,7 +250,37 @@ func TestDemoNativeGrants(t *testing.T) {
 			t.Fatal("expected native MongoDB permission denial", err)
 		}
 	}
-	t.Log("all three native readers denied reads and writes on existing base data")
+	t.Log("mongodb: native reader denied underlying reads and writes")
+}
+
+func TestDemoFixtureVolumeInventory(t *testing.T) {
+	project, err := fixture.Project("../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An image can add an anonymous volume that Compose's project filter misses.
+	format := `{{range .Mounts}}{{if eq .Type "volume"}}{{println .Name}}{{end}}{{end}}`
+	mounts, err := exec.CommandContext(t.Context(), "docker", "inspect", "--format", format,
+		project+"-postgres-1", project+"-mysql-1", project+"-mongo-1").Output()
+	if err != nil {
+		t.Fatalf("inspect fixture mounts: %v", err)
+	}
+	volumes := strings.Fields(string(mounts))
+	if len(volumes) == 0 {
+		t.Fatal("fixture containers have no volume mounts")
+	}
+	list, err := exec.CommandContext(t.Context(), "docker", "volume", "ls", "--quiet",
+		"--filter", "label=com.docker.compose.project="+project).Output()
+	if err != nil {
+		t.Fatalf("inspect project volume inventory: %v", err)
+	}
+	inventory := strings.Fields(string(list))
+	for _, volume := range volumes {
+		if !slices.Contains(inventory, volume) {
+			t.Fatalf("mounted volume %q is missing from the cleanup inventory", volume)
+		}
+	}
+	t.Logf("all %d fixture volume mounts are visible to the cleanup check", len(volumes))
 }
 
 func TestDemoSQLScalarTypes(t *testing.T) {

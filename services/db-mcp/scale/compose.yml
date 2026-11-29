@@ -1,0 +1,16 @@
+# Overlay for the disposable local scale comparison. Docker assigns loopback ports.
+x-limits: &limits
+  cpus: 2.0
+  mem_limit: 1g
+  memswap_limit: 1g
+
+services:
+  postgres:
+    <<: *limits
+    ports: !override ["127.0.0.1::5432"]
+  mysql:
+    <<: *limits
+    ports: !override ["127.0.0.1::3306"]
+  mongo:
+    <<: *limits
+    ports: !override ["127.0.0.1::27017"]

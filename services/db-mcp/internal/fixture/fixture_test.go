@@ -10,6 +10,46 @@ import (
 	"testing"
 )
 
+func TestVerifyDownChecksProjectInventoryAndGeneratedLogins(t *testing.T) {
+	root := t.TempDir()
+	project, err := Project(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EXPECTED_FILTER", "label=com.docker.compose.project="+project)
+	t.Setenv("PATH", root)
+	script := `#!/bin/sh
+set -eu
+[ "$2" = ls ] && [ "$3" = --quiet ] && [ "$4" = --filter ] && [ "$5" = "$EXPECTED_FILTER" ] || exit 1
+case "$1" in
+  container) [ "$6" = --all ] ;;
+  network|volume) [ "$#" = 5 ] ;;
+  *) exit 1 ;;
+esac
+if [ "$1" = "$REMAINING" ]; then echo leftover; fi
+`
+	if err := os.WriteFile(filepath.Join(root, "docker"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	check := func() error { return Run(root, "verify-down", io.Discard, io.Discard) }
+	for _, resource := range []string{"container", "network", "volume"} {
+		t.Setenv("REMAINING", resource)
+		if err := check(); err == nil {
+			t.Fatalf("missed a remaining %s", resource)
+		}
+	}
+	t.Setenv("REMAINING", "")
+	if err := check(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "local", "tmp", "db-mcp", "mg-reader"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(); err == nil {
+		t.Fatal("missed a remaining login")
+	}
+}
+
 func TestLifecyclePreservesCredentialsUntilSuccessfulTeardown(t *testing.T) {
 	root := t.TempDir()
 	docker := filepath.Join(root, "docker")

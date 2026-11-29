@@ -14,7 +14,7 @@ func main() {
 	root := flag.String("root", ".", "platform repository root")
 	flag.Parse()
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: db-mcp-fixtures -root PATH up|down")
+		fmt.Fprintln(os.Stderr, "usage: db-mcp-fixtures -root PATH up|down|verify-down")
 		os.Exit(2)
 	}
 	if err := fixture.Run(*root, flag.Arg(0), os.Stdout, os.Stderr); err != nil {
