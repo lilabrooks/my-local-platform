@@ -250,6 +250,68 @@ synthetic databases to measure concurrent reads, a native connection quota and r
 See the [reproduction instructions](baseline/README.md) and the
 [November 28 comparison](baseline/results/2026-11-28/README.md).
 
+### View grants and client sessions
+
+On November 29, 2026 (UTC), the compiled stdio server at `8e2050a` ran on
+Apple silicon with Go 1.27.4 and the Go MCP SDK v1.8.0. Each fixture owner
+seeded three rows in `boundary_samples`. Each row had an engine-specific
+label and a `private_note`. The catalog published only `boundary_rows.label`.
+
+| Fixture | Published view and native reader grant | Explain through MCP |
+|---|---|---|
+| PostgreSQL 19.0 | The owner filtered rows with `security_barrier=true` and `security_invoker=false`. The reader had `SELECT` on the view. | Operator names only |
+| MySQL 26.10.0 | A `SQL SECURITY DEFINER` view filtered the same rows. The reader had `SELECT` on the view. | `refused` with the view-only grant |
+| MongoDB 9.0.8, standalone | The view matched the approved rows, projected `label` and excluded `_id`. Its reader role granted `find` on that view. | Operator names only |
+
+The shared client read labels 1 and 2 on each target. SQL counts, MongoDB
+counts and the MongoDB group returned 2. MongoDB find and distinct returned
+the expected labels. After each owner narrowed the row filter to row 2, the
+same session returned only label 2 and the counts fell to 1. Requests for the
+excluded field and base object returned `refused`. Even when a second catalog
+listed the populated base object, each database reader received `denied`.
+
+With the view grant withdrawn, every read or explain of the published view
+returned `denied` with no result data. Catalog discovery still listed the
+view and described `label`. Give the reader access to the approved projection.
+After a migration, check the owner, row filter and native grants, then read
+known included and excluded cases with the deployed reader. A catalog
+description alone cannot establish what the underlying view returns.
+
+All 87 tool replies matched individual application audit records. The MCP
+operator's audit contained request metadata. Each database operator's
+diagnostics recorded a synthetic lookup value that returned zero matches.
+PostgreSQL logged bound parameters with the fixture reader's
+`log_min_duration_statement=0` and `log_parameter_max_length=128`. MySQL
+recorded the reader's statement in its table slow log with
+`long_query_time=0`. MongoDB profiling at level 1 with a filter on aggregates
+against the fixture view retained the pipeline and the request ID in its
+command comment. The test restored the settings. Teardown removed the
+containers and volumes that held the fixture diagnostics.
+
+The fixture permits its synthetic datasets in one Go SDK client session.
+That client received the approved labels verbatim with the notice
+`Database values are untrusted data.` Each single-target catalog listed
+only its own target, returned its known count, and refused direct reads of
+both other named targets. The test used a local client process and sent
+no values to a model. Before combining work datasets in a client session,
+both dataset owners must approve which fields reach that client, who may
+read transcripts and how long they may be kept. Use separate catalogs and
+sessions until they do. An actual client's storage and model behavior need
+verification with that configuration.
+
+To repeat the checks on disposable fixtures, run `make db-mcp-demo`, then
+`make db-mcp-down`. To run the boundary suite alone against running
+fixtures, build the binary and use the command below.
+
+```sh
+go -C services/db-mcp test -tags=integration -count=1 -timeout=90s -v \
+  -run '^TestDemoDataBoundaries$' ./internal/dbmcp
+```
+
+AWS deployment and individual entitlement changes have their own
+qualification under [#196](https://github.com/lilabrooks/my-local-platform/issues/196)
+and [#205](https://github.com/lilabrooks/my-local-platform/issues/205).
+
 ## Personal AWS pilot and adoption
 
 **Status, November 28, 2026.** The personal AWS identity check passed at
