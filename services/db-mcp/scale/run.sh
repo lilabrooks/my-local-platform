@@ -2,8 +2,10 @@
 # bash services/db-mcp/scale/run.sh NEW_OUTPUT_DIRECTORY
 set -euo pipefail
 umask 077
-[[ $# == 1 && ! -e $1 && ! -L $1 ]] || { echo "choose one new output directory" >&2; exit 2; }
-output=$1
+[[ $# == 1 && -n $1 ]] || { echo "choose one new output directory" >&2; exit 2; }
+# Reserve the pathname before provisioning. Two runs cannot share a destination.
+mkdir -- "$1" || { echo "choose a new output directory under an existing parent" >&2; exit 2; }
+output=$(cd -- "$1" && pwd -P)
 repo=$(git rev-parse --show-toplevel)
 head=$(git -C "$repo" rev-parse HEAD)
 if [[ -n $(git -C "$repo" status --porcelain -- services/db-mcp local/bootstrap/db-mcp local/docker-compose.db-mcp.yml) ]]; then
@@ -58,13 +60,17 @@ for item in postgres:5432 mysql:3306 mongo:27017; do
 done
 jq -se 'length==3 and all(.[]; .nanocpus==2000000000 and .memory_bytes==1073741824 and .swap_limit_including_memory_bytes==1073741824)' "$work/images.jsonl" >/dev/null
 start=$(date -u +%FT%TZ)
-DB_MCP_SCALE_WORK="$work" go -C "$repo/services/db-mcp" test -tags=integration -count=1 -timeout=3m -v -run '^TestLocalScaleComparison$' ./internal/dbmcp
+DB_MCP_SCALE_WORK="$work" DB_MCP_SCALE_OBSERVATIONS="$output/observations.partial.jsonl" \
+  go -C "$repo/services/db-mcp" test -tags=integration -count=1 -timeout=3m -v -run '^TestLocalScaleComparison$' ./internal/dbmcp
 end=$(date -u +%FT%TZ)
 cleanup
-mkdir -- "$output"
-cp "$work/observations.jsonl" "$output/"
-jq -n --arg revision "$head" --arg start "$start" --arg end "$end" --arg go "$(go version)" \
-  --arg vm "$(docker info --format '{{.OSType}}/{{.Architecture}} {{.NCPU}} CPUs {{.MemTotal}} bytes')" \
+go_version=$(go version)
+docker_vm=$(docker info --format '{{.OSType}}/{{.Architecture}} {{.NCPU}} CPUs {{.MemTotal}} bytes')
+jq -n --arg revision "$head" --arg start "$start" --arg end "$end" \
+  --arg go "$go_version" --arg vm "$docker_vm" \
   --slurpfile images "$work/images.jsonl" \
-  '{revision:$revision,go:$go,docker_vm:$vm,images:$images,start_utc:$start,end_utc:$end,remaining_project_containers:0,remaining_project_volumes:0,remaining_project_networks:0}' >"$output/topology.json"
+  '{revision:$revision,go:$go,docker_vm:$vm,images:$images,start_utc:$start,end_utc:$end,remaining_project_containers:0,remaining_project_volumes:0,remaining_project_networks:0}' >"$output/topology.partial.json"
+mv -- "$output/observations.partial.jsonl" "$output/observations.jsonl"
+# The final topology is the completion marker after both the workload and cleanup.
+mv -- "$output/topology.partial.json" "$output/topology.json"
 echo "Verified cleanup of $project. Results in $output."

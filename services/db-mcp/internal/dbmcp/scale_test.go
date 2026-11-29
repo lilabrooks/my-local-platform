@@ -228,7 +228,11 @@ func TestLocalScaleComparison(t *testing.T) {
 	if work == "" {
 		t.Skip("run the disposable local scale comparison with services/db-mcp/scale/run.sh")
 	}
-	file, err := os.OpenFile(filepath.Join(work, "observations.jsonl"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	observations := os.Getenv("DB_MCP_SCALE_OBSERVATIONS")
+	if observations == "" {
+		observations = filepath.Join(work, "observations.jsonl")
+	}
+	file, err := os.OpenFile(observations, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		t.Fatal(err)
 	}
