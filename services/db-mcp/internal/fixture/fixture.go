@@ -54,8 +54,8 @@ func createPassword(path string) error {
 }
 
 func Run(root, action string, stdout, stderr io.Writer) error {
-	if action != "up" && action != "down" {
-		return errors.New("choose up or down")
+	if action != "up" && action != "down" && action != "verify-down" {
+		return errors.New("choose up, down or verify-down")
 	}
 	root, err := filepath.Abs(root)
 	if err != nil {
@@ -76,6 +76,9 @@ func Run(root, action string, stdout, stderr io.Writer) error {
 	defer func() { _ = lock.Close() }()
 	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
 		return err
+	}
+	if action == "verify-down" {
+		return verifyDown(project, state)
 	}
 	env := os.Environ()
 	for _, user := range users {
@@ -113,6 +116,34 @@ func Run(root, action string, stdout, stderr io.Writer) error {
 			if err = os.Remove(filepath.Join(state, user)); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// Compose's exit status and the project's live inventory are separate checks.
+func verifyDown(project, state string) error {
+	filter := "label=com.docker.compose.project=" + project
+	for _, resource := range []string{"container", "network", "volume"} {
+		args := []string{resource, "ls", "--quiet", "--filter", filter}
+		if resource == "container" {
+			args = append(args, "--all")
+		}
+		ids, err := exec.Command("docker", args...).Output()
+		if err != nil {
+			return fmt.Errorf("inspect project %s inventory: %w", resource, err)
+		}
+		if len(ids) != 0 {
+			return fmt.Errorf("project %s still has %s resources", project, resource)
+		}
+	}
+	for _, user := range users {
+		_, err := os.Lstat(filepath.Join(state, user))
+		if err == nil {
+			return fmt.Errorf("generated credential %s still exists", user)
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return err
 		}
 	}
 	return nil

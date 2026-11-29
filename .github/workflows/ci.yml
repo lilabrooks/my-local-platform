@@ -166,6 +166,9 @@ jobs:
       - if: always()
         run: make db-mcp-down
 
+  db-mcp-starter:
+    uses: ./.github/workflows/db-mcp-starter.yml
+
   smoke:
     name: end-to-end smoke check
     runs-on: ubuntu-latest
@@ -532,6 +535,7 @@ jobs:
       - go
       - python
       - database-mcp
+      - db-mcp-starter
       - terraform
       - smoke
       - image
@@ -546,6 +550,7 @@ jobs:
           GO_RESULT: ${{ needs.go.result }}
           PYTHON_RESULT: ${{ needs.python.result }}
           DB_MCP_RESULT: ${{ needs.database-mcp.result }}
+          STARTER_RESULT: ${{ needs.db-mcp-starter.result }}
           TERRAFORM_RESULT: ${{ needs.terraform.result }}
           SMOKE_RESULT: ${{ needs.smoke.result }}
           IMAGE_RESULT: ${{ needs.image.result }}
@@ -553,6 +558,8 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           DEPENDENCY_REVIEW_RESULT: ${{ needs.dependency-review.result }}
         run: |
+          # A skipped archive test would leave users with an unverified download.
+          test "$STARTER_RESULT" = success
           for result in \
             "$GO_RESULT" \
             "$PYTHON_RESULT" "$DB_MCP_RESULT" \
