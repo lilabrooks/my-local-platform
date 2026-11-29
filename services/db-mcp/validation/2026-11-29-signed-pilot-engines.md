@@ -10,6 +10,10 @@ reader's target. Each run selected one engine and one native reader.
 | MongoDB 9.0.8, standalone | `mongo_count` | `32` | 397,712,384 | `3a261a6a20ca820960364b1b7bb0dd0e9238278e9086a12d676166473e0b7205` |
 | MySQL 26.10.0 | `run_sql` | `[[32]]` | 297,364,992 | `e53bac461cef139f46dbb124347d382e42f705e330cb88212897b90e7aa2e378` |
 
+These hashes identify archives built from the local working tree before the
+initial three-engine implementation commit. The retained receipts record the
+archive hashes and omit the Git revision. Repackaging generates fresh TLS keys.
+
 ## Reproduce the run
 
 From the repository root, run these commands on separate lines. The host

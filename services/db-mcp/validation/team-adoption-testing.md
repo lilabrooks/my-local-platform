@@ -170,7 +170,9 @@ and rows ordered by the aliased column on MySQL. [SQL ordering tests][ordering]
 Document visible differences in the user contract. For a promised replica
 freshness bound, commit a marker through the native application, time its
 first appearance through the MCP and record the serving member and observed
-lag. [Cross-engine semantics][semantics]
+lag. The standalone fixtures include a six-row comparison and a MySQL
+daylight-saving example you can repeat on your reader.
+[Measured local answers][local-semantics] · [Replica follow-up][semantics]
 
 ## Verify the selected engine and hosting topology
 
@@ -355,6 +357,7 @@ limits and carry forward dated results for unchanged paths.
 [baseline]: ../baseline/results/2026-11-28-pooled/README.md
 [validation]: https://github.com/lilabrooks/my-local-platform/blob/a163fca612eb97907679380eeb036de06237fa8d/docs/application-validation.md
 [semantics]: https://github.com/lilabrooks/my-local-platform/issues/195
+[local-semantics]: 2026-11-29-answer-semantics.md
 [deployment]: https://github.com/lilabrooks/my-local-platform/issues/196
 [capacity]: https://github.com/lilabrooks/my-local-platform/issues/198
 [revocation]: https://github.com/lilabrooks/my-local-platform/issues/205
