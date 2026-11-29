@@ -4,7 +4,7 @@
 On November 28, the personal AWS identity test passed at `6e4552b`, and the
 private MySQL reader counted 32 at `2ce4806`. The router denied the observer
 and cleanup was verified. That result is the historical MySQL baseline.
-[Private MySQL run](#private-mysql-result-november-28-2026)
+[Private MySQL run](#private-mysql-result-november-28-2026) · [Six local package receipts](../validation/2026-11-29-pilot-dataset-profiles.md)
 
 ## Three-engine live pilot
 
@@ -148,7 +148,7 @@ Use `package.sh identity` when preparing only the router.
 | Build checkout | The Go module pins pgx v5.13.0, MySQL driver v1.11.0, MongoDB driver v2.10.1 and Lambda Go v1.55.1. Terraform locks the AWS provider. The ZIPs contain an executable named `bootstrap` for `provided.al2023`. | Operator retires private local artifacts. |
 | IAM and Lambda | Two roles trust the specified operator. The router gets immutable role IDs and no DB credentials. Both profiles must return their own STS ARN through signed `whoami`. | Pilot Terraform state owns the roles, policies, functions, URL and log groups. |
 | Optional package stage | Private versioned S3 object holds the selected pinned amd64 image, seed and TLS leaf. Bucket policy restricts reads to the operator and fixture role. EC2 fetches the exact version through an S3 gateway endpoint and verifies its SHA-256 before loading the image. | Pilot bucket is dedicated to this run. Teardown includes versions and delete markers. |
-| Hourly compute | Resolve the regional recommended x86_64 ECS-optimized AL2023 AMI and record its image ID, name, owner and Docker version. Check the selected image supplies Docker, AWS CLI, OpenSSL, tar and sha256sum. Its systemd seed job runs after Docker and cloud-init. First useful signal is the fixture-ready line on the EC2 console. | Pilot state owns one `t3.small`, its encrypted gp3 root volume (30 GiB by default) and instance profile. |
+| Hourly compute | Resolve the regional recommended x86_64 ECS-optimized AL2023 AMI and record its image ID, name, owner and Docker version. Check the selected AMI supplies Bash, Docker, AWS CLI, OpenSSL, tar, sha256sum, awk and the core utilities. The pinned database images supply their native clients, df and du. Its systemd seed job runs after Docker and cloud-init. First useful signal is the fixture-ready line on the EC2 console. | Pilot state owns one `t3.small`, its encrypted gp3 root volume (30 GiB by default) and instance profile. |
 | Private database and reader | Fixture generates both passwords on the host. After TLS, count and grant checks it writes the reader password to Secrets Manager. Only the executor role can get the current value within the runtime roles. Its ZIP carries the selected engine's CA. One interface endpoint serves Secrets Manager. Security groups allow the executor to reach that engine's single port in one VPC and AZ. | Pilot state owns the VPC, two private subnets, security groups, endpoints and secret. Track Lambda-managed network interfaces until deletion. |
 
 The local demo and the hourly fixture use the digest pinned in the
@@ -162,7 +162,8 @@ and [ECS service startup ordering](https://docs.aws.amazon.com/AmazonECS/latest/
 
 The [live plan checker](https://github.com/lilabrooks/my-local-platform/blob/main/scripts/check-db-mcp-pilot-plan.py)
 needs Python 3.11 or later, Terraform and the reviewed upstream checkout
-containing both `scripts/` and the pilot Terraform module.
+containing both `scripts/` and the pilot Terraform module. When starting with a
+standalone starter, select its `SOURCE_COMMIT` in that upstream checkout.
 Run these commands from that checkout for each phase, including after a shell
 change. Read the engine from the approval. The example uses the
 first row, MySQL. For the other rows use `postgres` or `mongodb`. In a new
@@ -480,7 +481,8 @@ Keep the instance ID, volume ID, exact UTC bounds and the output of the native
 checks in the private receipt. The seed job logs each phase and samples used
 filesystem KiB once per second. The data-directory total includes database files
 and journals. On Docker Desktop the sampled filesystem also contains other
-Docker storage. Record the engine-reported data/index bytes separately. Use the
+Docker storage. Record the engine-reported data/index bytes separately. These early
+snapshots can understate persisted allocation. Retain disk headroom when pricing the run. Use the
 clean rehearsal for sizing and the separate fault run for recovery evidence.
 
 For each paid deployment, collect the available CloudWatch samples as the
