@@ -5,6 +5,72 @@ and self-hosted MongoDB. Each engine exposes a `readings` view with four
 fields. The underlying meter events also contain a maintenance note that
 the reader cannot access.
 
+**MCP access is read-only.** Clients can query approved views and fields,
+inspect allowed metadata and plans, and check their identity. The tools
+provide no write, schema-change or database administration operations.
+PostgreSQL and MySQL use read-only transactions and view-only database grants.
+The MongoDB reader has only `find` on the approved view. The demo prints
+the results of the allowed reads and the native denials on all three engines.
+
+The local demo operator uses Docker and separate owner credentials to seed
+and remove the fixtures. A person's separate database, host or AWS privileges
+are governed by those systems.
+
+## Download the standalone starter
+
+Download `db-mcp-starter.tar.gz` and `db-mcp-starter.tar.gz.sha256` from
+the starter version you want on [GitHub Releases](https://github.com/lilabrooks/my-local-platform/releases).
+Before the first release, use the **db-mcp-starter** artifact from a
+successful maintainer-dispatched **Database MCP starter** run on `main`.
+Pull-request artifacts package the proposed head for code review.
+
+Actions artifacts require a GitHub sign-in with repository read access.
+Unzip the Actions download to get the two files. Artifacts expire under
+the repository's retention policy (90 days by default).
+[GitHub artifact downloads](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
+
+In Bash, set `STARTER_SHA256` to the **tarball** digest shown in the
+release notes or in the run's **Package the committed source** step.
+The companion checksum detects a damaged download. Checking the digest
+from GitHub also catches a tarball and checksum that were replaced together.
+`SOURCE_COMMIT` is the revision recorded by the same packager.
+
+Run this in the download directory on macOS or Linux with Go 1.27, Make,
+Bash, Docker Compose, gzip-capable `tar` and either `shasum` or `sha256sum`.
+Actions ZIP downloads also need an unzip tool. Leave loopback ports 58432,
+58306 and 58017 free.
+
+```bash
+(
+  set -euo pipefail
+  digest=${STARTER_SHA256:?set STARTER_SHA256 to the tarball digest from GitHub}
+  check=(sha256sum -c)
+  if command -v shasum >/dev/null; then check=(shasum -a 256 -c); fi
+  printf '%s  db-mcp-starter.tar.gz\n' "$digest" | "${check[@]}" -
+  "${check[@]}" db-mcp-starter.tar.gz.sha256
+  tar -xzf db-mcp-starter.tar.gz
+  cd db-mcp-starter
+  make demo
+)
+```
+
+The archive CI job verifies the companion checksum and source commit on a
+fresh runner and runs `make demo` from the downloaded files. The demo
+builds the MCP, queries all three engines and checks fixture cleanup.
+
+### Publish a starter version
+
+1. Dispatch **Database MCP starter** on `main`. In the successful run,
+   confirm the event is `workflow_dispatch`, the branch is `main` and
+   **Test downloaded archive** passed. Record the run URL and its full commit SHA.
+2. Download that run's artifact. Use the tarball digest from **Package
+   the committed source** for the two checksum checks above. Confirm the extracted
+   `db-mcp-starter/SOURCE_COMMIT` matches the run's full SHA.
+3. Create a starter version tag such as `db-mcp-starter/v0.1.0` at that
+   exact commit. Attach the two downloaded files unchanged to the GitHub
+   Release. Include the run URL, commit and **tarball SHA-256** in its notes.
+   [Starter workflow](https://github.com/lilabrooks/my-local-platform/actions/workflows/db-mcp-starter.yml)
+
 ## Run the showcase
 
 From the repository root on macOS or Linux, use Go 1.27 and Docker with
@@ -356,6 +422,26 @@ The [post-fix comparison](baseline/results/2026-11-28-pooled/README.md) records
 connection reuse, `busy` responses, and MySQL cancellation on an executing
 read. The [original baseline](baseline/results/2026-11-28/README.md) and
 [reproduction instructions](baseline/README.md) remain available.
+
+### Impact on a database-sharing application
+
+On the 64-row fixtures, an independent application committed and read back
+all 40 updates per condition on every engine. Short bursts varied across
+runs and engines. Use the application's own workload to set a latency budget.
+
+A 750 ms MCP read held a lock a migration needed on PostgreSQL and MySQL.
+A one-row application update beside the reader took under 1 ms on each.
+Once the migration queued, the same update took 738 ms and 748 ms,
+respectively. Give migrations a session-level lock timeout that fits the
+application's budget, or schedule them around long reads. The MCP's 15 s
+query deadline applies to its own request. The per-process admission limit
+controls how many calls can run. Set the application's lock budget separately.
+
+MongoDB sort, group and distinct returned `unavailable` with no partial
+rows when the test reduced the server memory limits below the work needed.
+Keep disk use disabled for these reads.
+[Workload, plans, lock waits and raw measurements](validation/2026-11-29-application-impact.md)
+· [Larger warm comparison with scheduled application arrivals](https://github.com/lilabrooks/my-local-platform/pull/219)
 
 ### View grants and client sessions
 

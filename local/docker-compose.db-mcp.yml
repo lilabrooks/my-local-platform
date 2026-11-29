@@ -51,6 +51,7 @@ services:
       METER_READER: ${METER_MG_READER:?use make db-mcp-up}
     volumes:
       - meter-mg:/data/db
+      - meter-mg-config:/data/configdb
       - ./bootstrap/db-mcp/mongo:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
@@ -65,3 +66,4 @@ volumes:
   meter-pg:
   meter-my:
   meter-mg:
+  meter-mg-config:
