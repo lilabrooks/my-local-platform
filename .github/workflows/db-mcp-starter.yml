@@ -1,0 +1,63 @@
+name: Database MCP starter
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package starter
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      artifact-id: ${{ steps.publish.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Package the committed source
+        run: bash services/db-mcp/starter/package.sh "$RUNNER_TEMP/bundle"
+      - id: publish
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: db-mcp-starter
+          path: ${{ runner.temp }}/bundle/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  demo:
+    name: Test downloaded archive
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # This runner has no checkout. Only the two uploaded files cross jobs.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          merge-multiple: true
+      - name: Verify and extract the starter
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test ! -e .git
+          shasum -a 256 -c db-mcp-starter.tar.gz.sha256
+          tar -xzf db-mcp-starter.tar.gz
+          test "$(cat db-mcp-starter/SOURCE_COMMIT)" = "$EXPECTED_COMMIT"
+          diff -u <(printf '%s\n' .gitignore LICENSE Makefile README.md SOURCE_COMMIT demo.sh local services) \
+            <(LC_ALL=C ls -1A db-mcp-starter)
+          test "$(ls -1A db-mcp-starter/services)" = db-mcp
+          test "$(LC_ALL=C ls -1A db-mcp-starter/local)" = $'bootstrap\ndocker-compose.db-mcp.yml'
+          test "$(ls -1A db-mcp-starter/local/bootstrap)" = db-mcp
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: db-mcp-starter/services/db-mcp/go.mod
+          cache: false
+      - name: Run the documented three-engine demo
+        working-directory: db-mcp-starter
+        run: make demo
