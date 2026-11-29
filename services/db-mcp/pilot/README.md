@@ -24,8 +24,9 @@ hashes. Verify the reader discovers only the listed target and gets the
 expected count. The observer must discover zero targets and receive
 `denied` when it names the same target. Match both calls to the router
 audit and only the reader's call to the executor audit. Reconcile empty
-Terraform state with the service-native AWS inventory. The live pilot is
-complete when all three rows have those receipts.
+Terraform state with the service-native AWS inventory. Those three receipts
+complete the 64-record stage. The [larger signed AWS run](#larger-signed-aws-run)
+has its own packages, approvals and per-engine receipts.
 
 ## Rehearse one engine locally
 
@@ -128,8 +129,9 @@ and [ECS service startup ordering](https://docs.aws.amazon.com/AmazonECS/latest/
 
 ## Check the saved plan for the approved engine
 
-The live plan checker needs Python 3.11 or later, Terraform and the reviewed
-upstream checkout containing both `scripts/` and the pilot Terraform module.
+The [live plan checker](https://github.com/lilabrooks/my-local-platform/blob/9444858cfd6ae2736ad81d1e2ff78e8a565fbef5/scripts/check-db-mcp-pilot-plan.py)
+needs Python 3.11 or later, Terraform and the reviewed upstream checkout
+containing both `scripts/` and the pilot Terraform module.
 Run these commands from that checkout for each phase, including after a shell
 change. Read the engine from the approval. The example uses the
 first row, MySQL. For the other rows use `postgres` or `mongodb`. In a new
@@ -191,9 +193,9 @@ before provisioning. The checker runs `terraform show` on the saved file.
    ZIP and any staged fixture. The identity stage contains the router, caller roles and
    logging. Supplying `fixture_bundle = { path = ..., sha256 = ... }` adds
    the private package bucket and object. Leave `hourly` null at this stage.
-   Check the saved plan against the approved row as shown below. Apply that
-   exact plan under the staging approval.
-   [Pilot Terraform root](https://github.com/lilabrooks/my-local-platform/tree/4617c73a581bd7587fee9a638d7b8b63965b822a/infra/terraform/envs/db-mcp-pilot)
+   Run the [saved-plan check](#check-the-saved-plan-for-the-approved-engine)
+   for the approved engine. Apply the checked plan under the staging approval.
+   [Pilot Terraform root](https://github.com/lilabrooks/my-local-platform/tree/9444858cfd6ae2736ad81d1e2ff78e8a565fbef5/infra/terraform/envs/db-mcp-pilot)
 3. Use the two returned role ARNs in separate named AWS profiles with the
    approved source profile. Set a distinct, fixed `role_session_name` in
    each so the CLI and Go SDK report the same session ARN. Export
@@ -377,3 +379,60 @@ US$0.07 for the first attempt and US$0.12 for the retry, including outbound
 S3 transfers and a full hour of compute and endpoint charges for the retry.
 The shared project budget showed US$0.00 posted at cleanup. Final charges
 were still pending. [AWS Budgets updates](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html)
+
+## Larger signed AWS run
+
+**Status, November 29, 2026.** A separate live run with 131,072 additional
+readings is planned for each of MySQL, PostgreSQL and self-hosted MongoDB.
+Only the local rehearsal has run at this size. The current AWS package
+starts with 64 records. [Local larger-fixture evidence and CI](https://github.com/lilabrooks/my-local-platform/pull/228)
+· [AWS qualification issue](https://github.com/lilabrooks/my-local-platform/issues/196)
+
+Use two disposable deployments per engine on one reviewed commit. Tear down
+the canonical deployment after signed counts of 64 total and 32 ready. In the expanded
+deployment, the private EC2 bootstrap verifies the original 64 natively and
+appends 131,072 records as the fixture owner before publishing readiness.
+The MCP keeps its existing reader grant, secret and private route.
+
+Before requesting AWS staging for the expanded deployment:
+
+1. Package an explicitly selected expanded profile for the chosen engine.
+   Share the deterministic seed definition with the local rehearsal and
+   generate records inside EC2. Keep the local Docker-only wrapper local.
+   Have the verifier compare the intended engine, dataset profile and seed
+   revision with the qualified archive, executor digest and saved plan.
+   Reject a missing or mismatched profile before provisioning. Prove the
+   canonical package still contains the 64-record bootstrap.
+2. Rehearse the exact expanded archive locally. Verify the owner can load
+   all records with the packaged engine and the native reader can only query
+   its approved view. An interrupted or duplicate load must fail readiness
+   or recover to the exact expected counts. Record seed duration and peak
+   disk use, including indexes, logs and temporary space. Use those results
+   to choose the EC2 disk size and separate startup and proof deadlines.
+3. Set a fresh budget and cleanup window for each deployment. For a first
+   estimate, three additional one-hour runs at the current configuration
+   use the runbook's US$0.06 in-region allowance per engine, about US$0.18
+   together before operator download charges, tax or retries. Reprice the
+   measured archive sizes, actual instance and disk, endpoint hours and
+   available outbound allowance before approval. Preserve the teardown
+   reserve. [Hourly pricing and controls](#hourly-run-and-cost)
+
+For each expanded live receipt, compare the native reader with the compiled
+signed client on the same view. Require **131,136 total**, **32 ready**,
+**131,072 added**, **8,192 at `scale-07`**, and **one at sequence 81**.
+Record the engine, profile, source commit, artifact hashes and correlated
+CloudWatch request IDs. Check empty observer discovery, direct observer
+denial before executor dispatch, the native base-data and write denials,
+and verified cleanup against both Terraform state and service inventory.
+
+Record seed-to-ready time, allocated data and index size, and elapsed time
+for the first signed point lookup and station count and their bounded repeats.
+Label when the native checks ran, because those reads can warm the cache.
+Include available CPU-credit and EBS read observations with their sampling
+intervals. The earlier 131,072-record benchmark occupied about 15–42 MiB
+per engine and used a different schema. For storage pressure, qualify a
+measured working set larger than the instance’s memory and verify physical
+reads. Cold and concurrent-user measurements need their own schedules.
+[Local dataset sizes](../scale/results/2026-11-29/README.md)
+
+Tear down each deployment and reconcile its resources before starting the next.
