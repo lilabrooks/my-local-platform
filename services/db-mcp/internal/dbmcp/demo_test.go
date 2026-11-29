@@ -154,6 +154,7 @@ func TestDemoStdio(t *testing.T) {
 	checkJSON(t, c.call(t, mongoTarget, "mongo_find", with(args, order), true)["rows"], `[{"sequence_no":2},{"sequence_no":4}]`)
 	count := c.call(t, mongoTarget, "mongo_count", with(args, document{"filter": document{"state": "ready"}}), true)
 	checkJSON(t, count["count"], "32")
+	t.Log("mongodb: 32 ready readings through MCP")
 	zero := c.call(t, mongoTarget, "mongo_count", with(args, document{"filter": document{"watts": -1}}), true)
 	checkJSON(t, zero["count"], "0")
 	knownObjects = append(knownObjects, count["request_id"].(string), zero["request_id"].(string))
@@ -229,6 +230,7 @@ func TestDemoNativeGrants(t *testing.T) {
 			}
 			t.Fatalf("%s did not return a native permission denial: %v", target.Name, err)
 		}
+		t.Logf("%s: native reader denied underlying reads and writes", target.Engine)
 	}
 	opts, err := mongoOptions(cat.byName["demo-mongo"])
 	if err != nil {
@@ -248,7 +250,7 @@ func TestDemoNativeGrants(t *testing.T) {
 			t.Fatal("expected native MongoDB permission denial", err)
 		}
 	}
-	t.Log("all three native readers denied reads and writes on existing base data")
+	t.Log("mongodb: native reader denied underlying reads and writes")
 }
 
 func TestDemoSQLScalarTypes(t *testing.T) {

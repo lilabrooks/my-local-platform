@@ -5,6 +5,44 @@ and self-hosted MongoDB. Each engine exposes a `readings` view with four
 fields. The underlying meter events also contain a maintenance note that
 the reader cannot access.
 
+**MCP access is read-only.** Clients can query approved views and fields,
+inspect allowed metadata and plans, and check their identity. The tools
+provide no write, schema-change or database administration operations.
+PostgreSQL and MySQL use read-only transactions and view-only database grants.
+The MongoDB reader has only `find` on the approved view. The demo prints
+the results of the allowed reads and the native denials on all three engines.
+
+The local demo operator uses Docker and separate owner credentials to seed
+and remove the fixtures. A person's separate database, host or AWS privileges
+are governed by those systems.
+
+## Download the standalone starter
+
+Open the **db-mcp-starter** artifact in a passing PR's **ci** run, or in a
+passing **Database MCP starter** run on `main`. Download and unzip the artifact
+to get `db-mcp-starter.tar.gz` and its SHA-256 file. When a version is released,
+both files are available directly from [GitHub Releases](https://github.com/lilabrooks/my-local-platform/releases).
+With Go 1.27, Make, Bash and
+Docker Compose on macOS or Linux, run these commands in the download directory.
+
+```bash
+shasum -a 256 -c db-mcp-starter.tar.gz.sha256 &&
+  tar -xzf db-mcp-starter.tar.gz &&
+  cd db-mcp-starter &&
+  make demo
+```
+
+This builds the MCP, queries PostgreSQL, MySQL and MongoDB over stdio and
+verifies cleanup. CI runs this command on a fresh runner using the downloaded
+archive. `SOURCE_COMMIT` records the PR head for a PR artifact and the
+selected ref's commit for a manual build. The source stays in this repository.
+
+To publish a version, dispatch **Database MCP starter** on `main`. Once its
+archive demo passes, download that run's `db-mcp-starter` artifact and verify
+the checksum above. Read `db-mcp-starter/SOURCE_COMMIT` from the verified
+archive. Create the version tag at that full commit and attach the downloaded
+tarball and checksum unchanged to the GitHub Release. [Starter workflow](https://github.com/lilabrooks/my-local-platform/actions/workflows/db-mcp-starter.yml)
+
 ## Run the showcase
 
 From the repository root on macOS or Linux, use Go 1.27 and Docker with
