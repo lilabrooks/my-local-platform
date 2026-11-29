@@ -113,7 +113,7 @@ func (r *Router) Handle(ctx context.Context, e events.LambdaFunctionURLRequest) 
 		name, ok := strings.CutPrefix(e.RawPath, toolPath)
 		if slot == nil {
 			body = dbmcp.AuditUnavailable(id)
-		} else if e.Version != "2.0" || e.RequestContext.HTTP.Method != "POST" || !ok || !r.tools.Known(name) || e.IsBase64Encoded || e.RawQueryString != "" || len(e.Body) > 64*1024 {
+		} else if e.Version != "2.0" || e.RequestContext.HTTP.Method != "POST" || !ok || !r.tools.Known(name) || e.IsBase64Encoded || e.RawQueryString != "" || len(e.Body) > dbmcp.ArgumentLimit {
 			record.Outcome = "refused"
 			body = failure(id, "refused", "Invalid tool request.")
 		} else {

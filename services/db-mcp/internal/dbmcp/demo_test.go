@@ -261,7 +261,7 @@ func TestDemoSQLScalarTypes(t *testing.T) {
 		if err != nil {
 			t.Fatal(test.target, err)
 		}
-		checkJSON(t, result["rows"], `[["[non-scalar]","1.234567890123456789","2026-11-27"]]`)
+		checkJSON(t, result["rows"], `[[{"unavailable_value":"non_scalar"},"1.234567890123456789","2026-11-27"]]`)
 	}
 }
 

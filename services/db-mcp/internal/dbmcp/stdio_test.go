@@ -55,7 +55,12 @@ func (c *stdioClient) call(t *testing.T, target, tool string, args any, ok bool)
 func (c *stdioClient) callOutcome(t *testing.T, target, tool string, args any, outcome string) document {
 	t.Helper()
 	result, err := c.session.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: args})
-	if err != nil || len(result.Content) != 1 {
+	return c.checkResult(t, target, tool, outcome, result, err)
+}
+
+func (c *stdioClient) checkResult(t *testing.T, target, tool, outcome string, result *mcp.CallToolResult, err error) document {
+	t.Helper()
+	if err != nil || result == nil || len(result.Content) != 1 {
 		t.Fatalf("%s: bad protocol result: %v", tool, err)
 	}
 	if result.IsError != (outcome != "ok") {

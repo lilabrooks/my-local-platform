@@ -84,31 +84,36 @@ func mongoCommand(ctx context.Context, db *mongo.Database, rp *readpref.ReadPref
 		return nil, err
 	}
 	defer func() { _ = cursor.Close(ctx) }()
-	rows := make([]any, 0)
+	rows := newRowPrefix()
 	for cursor.Next(ctx) {
 		var doc bson.D
 		if err := cursor.Decode(&doc); err != nil {
 			return nil, err
 		}
+		if rows.truncated {
+			continue
+		}
 		row := document{}
 		for _, el := range doc {
 			row[el.Key] = mongoScalar(el.Value)
 		}
-		rows = append(rows, row)
+		rows.add(row)
 	}
 	if err := cursor.Err(); err != nil {
 		return nil, err
 	}
-	return document{"rows": rows}, nil
+	return document{"rows": rows.rows, "truncated": rows.truncated}, nil
 }
 
 func mongoScalar(v any) any {
 	switch n := v.(type) {
-	case nil, bool, string, int32, int64:
+	case nil, bool, int32, int64:
 		return n
+	case string:
+		return textScalar(n)
 	case float64:
 		if math.IsNaN(n) || math.IsInf(n, 0) {
-			return nil
+			return valueMarker{"non_finite"}
 		}
 		return n
 	case bson.ObjectID:

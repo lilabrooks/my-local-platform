@@ -415,7 +415,7 @@ func TestScalarResults(t *testing.T) {
 		{"(visible,private)", "36701", nonScalar}, {"(visible,private)", "RECORD", nonScalar},
 		{[]byte{1, 2}, "GEOMETRY", nonScalar},
 		{[]byte{0, 1}, "BYTEA", nonScalar}, {date, "DATE", "2026-11-27"}, {date, "DATETIME", "2026-11-27T01:02:03"},
-		{[]byte(`{"nested":1}`), "JSON", nonScalar}, {[]byte("true"), "JSON", true}, {math.NaN(), "FLOAT", nil},
+		{[]byte(`{"nested":1}`), "JSON", nonScalar}, {[]byte("true"), "JSON", true}, {math.NaN(), "FLOAT", valueMarker{"non_finite"}},
 	} {
 		if got := sqlScalar(tt.value, tt.kind); !reflect.DeepEqual(got, tt.expected) {
 			t.Fatal(tt.kind, got)
