@@ -132,4 +132,4 @@ slots expired in a MongoDB broad block. The six broad blocks again
 reported zero container block-read bytes. Use the same `summary.jq`
 command with the rerun observations to reproduce its nine conditions.
 For application writes behind a waiting migration, see the
-[separate 64-row application-impact study](https://github.com/lilabrooks/my-local-platform/pull/217).
+[separate 64-row application-impact study](../../../validation/2026-11-29-application-impact.md).

@@ -15,6 +15,10 @@ boundary pass.
 
 ## Establish the candidate and the stopping conditions
 
+For a first local run, the [starter download instructions][starter] verify
+the tarball and run `make demo` on all three engines. To qualify your team's
+build, import the reviewed source and run the checks below.
+
 Choose the full upstream commit your team is reviewing. In a new, empty
 team Git repository, set `MCP_REVISION` to that 40-character SHA and run
 this Bash block from the repository root. It imports the license, Go module
@@ -85,9 +89,7 @@ Compose project label and removal of all six generated logins.
 These commands replace the upstream Makefile's `db-mcp-test`,
 `db-mcp-build`, `db-mcp-up`, `db-mcp-demo` and `db-mcp-down` targets.
 For the local signed TLS test, run `bash services/db-mcp/pilot/rehearse.sh`
-in place of `make db-mcp-pilot-test`. The [starter archive in PR #222][starter]
-packages a shorter one-command smoke demo. Teams qualifying a deployment
-should also run the tests above. [Full-checkout showcase background][service]
+in place of `make db-mcp-pilot-test`. [Full-checkout showcase background][service]
 · [Signed rehearsal][pilot]
 
 Choose the access mode explicitly. Direct stdio trusts the operator's catalog
@@ -159,11 +161,16 @@ variants and timestamps around a daylight-saving transition. Record collation
 and session time zone. Compare filter counts, groups and ordered values with
 the native reader on each engine. For MySQL, include a projection alias
 that shadows a nullable base field, an explicit NULL placement and a small
-LIMIT. Check the returned IDs and their order. [MySQL ordering regression][ordering]
-Document visible differences in the user
-contract. For a promised replica freshness bound, commit a marker through
-the native application, time its first appearance through the MCP and record
-the serving member and observed lag. [Cross-engine semantics][semantics]
+LIMIT. Check the returned IDs and their order. Both engines refuse an
+`ORDER BY` name shared by two different selected expressions. PostgreSQL
+names an unaliased `COUNT(*)` output `count`. Pair it with a column aliased
+as `count` in each projection order. Expect `refused` on PostgreSQL
+and rows ordered by the aliased column on MySQL. [SQL ordering tests][ordering]
+
+Document visible differences in the user contract. For a promised replica
+freshness bound, commit a marker through the native application, time its
+first appearance through the MCP and record the serving member and observed
+lag. [Cross-engine semantics][semantics]
 
 ## Verify the selected engine and hosting topology
 
@@ -209,17 +216,17 @@ sample against the application's agreed budget.
 The upstream 131,072-record warm run used one MCP reader. Every timed
 indexed count returned 1 and every timed broad count returned 8,192, as
 asserted by the workload. The raw slot records contain the timings.
-After recovery, the owner collected one plan per shape on each engine.
+After the final application write/readback and MCP count passed, the
+owner collected one plan per shape on each engine.
 Each broad plan showed a full scan. All six broad blocks recorded
 zero container block-read bytes. That measurement supports a comparison of
 warm scans. Teams supply evidence for their own storage and concurrency.
 [Recorded plans and raw slots][largerecord] · [PR #219][large] · [Earlier
 burst and retry baseline][baseline]
 
-When the selected upstream revision includes both workload studies, their
-records are also in the exported module at `scale/results/2026-11-29/README.md`
-and `validation/2026-11-29-application-impact.md`. The links here identify
-the reviewed revisions for teams starting with a different export.
+The export includes the [larger warm workload](../scale/results/2026-11-29/README.md)
+and the [64-row application-impact study](2026-11-29-application-impact.md).
+The upstream links identify the commits that added those measurements.
 
 **Test migrations on a staging copy.** Time an application update beside a
 permitted MCP read, then time the same update once a schema migration is
@@ -353,13 +360,13 @@ limits and carry forward dated results for unchanged paths.
 [revocation]: https://github.com/lilabrooks/my-local-platform/issues/205
 [response]: https://github.com/lilabrooks/my-local-platform/issues/212
 [impact]: https://github.com/lilabrooks/my-local-platform/pull/217
-[impactrecord]: https://github.com/lilabrooks/my-local-platform/blob/e70b335d4e50c6dd2af2b233e18b6c240faff85f/services/db-mcp/validation/2026-11-29-application-impact.md
+[impactrecord]: https://github.com/lilabrooks/my-local-platform/blob/daa12f3b7544209ec11eda89db6754005e254ad8/services/db-mcp/validation/2026-11-29-application-impact.md
 [tools]: ../internal/pilot/router_test.go
 [lookup]: ../internal/pilot/mysql_test.go
-[starter]: https://github.com/lilabrooks/my-local-platform/pull/222
-[ordering]: https://github.com/lilabrooks/my-local-platform/pull/223
+[starter]: ../README.md#download-the-standalone-starter
+[ordering]: ../internal/dbmcp/null_order_demo_test.go
 [large]: https://github.com/lilabrooks/my-local-platform/pull/219
-[largerecord]: https://github.com/lilabrooks/my-local-platform/blob/be1a04bc69f906b398c25d0fe152d66ca77f629d/services/db-mcp/scale/results/2026-11-29/README.md
+[largerecord]: https://github.com/lilabrooks/my-local-platform/blob/c68d1a47013d3bb71a087f2a421641106698694f/services/db-mcp/scale/results/2026-11-29/README.md
 [aurora]: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Endpoints.Reader.html
 [documentdb]: https://docs.aws.amazon.com/documentdb/latest/devguide/mongo-apis.html
 [cpu]: https://docs.kernel.org/admin-guide/cgroup-v2.html#cpu-interface-files

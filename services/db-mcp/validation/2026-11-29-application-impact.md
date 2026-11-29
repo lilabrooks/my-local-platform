@@ -166,14 +166,13 @@ EXPLAIN ANALYZE FORMAT=TREE SELECT id FROM t
   ORDER BY bucket, id LIMIT 2;
 ```
 
-There is also a correctness consequence when a projected alias shadows a
-nullable source column. In a bounded stdio query with `id AS reading`,
-`reading AS orig` and `ORDER BY reading ASC NULLS LAST LIMIT 10`,
-the old discriminator could use the source column and skip ID 8. The MCP
-maintainer owns the compiler correction and its row-order and plan regressions.
-[MySQL ordering follow-up][mysql-ordering]
+The old MySQL discriminator could also use a nullable source column when a
+projected alias shadowed it. The committed stdio regression selects
+`id AS reading, reading AS orig` with `ORDER BY reading ASC NULLS LAST LIMIT 5`.
+The old query skipped ID 4. The corrected query returns IDs 1 through 5.
+[Stdio regression](../internal/dbmcp/null_order_demo_test.go) · [Compiler fix][mysql-ordering]
 
-The [larger warm comparison](https://github.com/lilabrooks/my-local-platform/pull/219)
+The [larger warm comparison](../scale/results/2026-11-29/README.md)
 times a different interval, from scheduled application arrival through readback.
 Use each workload's own application-only blocks as its controls.
 

@@ -411,11 +411,12 @@ database health and deployment behavior require their own observations.
 ### Larger local query comparison
 
 On PostgreSQL, MySQL and MongoDB, every timed indexed count returned 1 and
-every timed broad count returned 8,192. After recovery, the broad-query
-plan on each engine showed a scan of all 131,072 records. The independent
+every timed broad count returned 8,192. After the final application and MCP
+checks passed, the owner collected a broad-query plan on each engine. All
+three plans showed a scan of 131,072 records. The independent
 application's read and write timings varied by engine.
 [Workload, plans and results](scale/results/2026-11-29/README.md)
-· [Application writes behind a queued migration](https://github.com/lilabrooks/my-local-platform/pull/217)
+· [Application writes behind a queued migration](validation/2026-11-29-application-impact.md)
 
 ### Local multi-user baseline
 
@@ -444,7 +445,7 @@ MongoDB sort, group and distinct returned `unavailable` with no partial
 rows when the test reduced the server memory limits below the work needed.
 Keep disk use disabled for these reads.
 [Workload, plans, lock waits and raw measurements](validation/2026-11-29-application-impact.md)
-· [Larger warm comparison with scheduled application arrivals](https://github.com/lilabrooks/my-local-platform/pull/219)
+· [Larger warm comparison with scheduled application arrivals](scale/results/2026-11-29/README.md)
 
 ### View grants and client sessions
 
