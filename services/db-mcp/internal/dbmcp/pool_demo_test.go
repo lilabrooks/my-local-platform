@@ -229,12 +229,13 @@ func TestDemoMySQLUnavailableControl(t *testing.T) {
 	defer stop()
 	ended := make(chan error, 1)
 	stmt := statement{text: "SELECT COUNT(*) FROM readings"}
+	id := fixtureRequestID("fallback-check")
 	go func() {
-		_, err := p.readSQL(ctx, target, &auditRecord{ID: fixtureRequestID("fallback-check")}, stmt, false)
+		_, err := p.readSQL(ctx, target, &auditRecord{ID: id}, stmt, false)
 		ended <- err
 	}()
 	active := waitMySQLReads(t, owner, target.Username, 1, 3*time.Second)
-	if active["fallback-check"] == 0 {
+	if active[id] == 0 {
 		t.Fatal("expected pinned fallback read")
 	}
 	begin := time.Now()
