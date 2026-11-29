@@ -1,0 +1,28 @@
+{
+  "fixture_revision": "13b39b86eba3bcdf3e8aebcd52bcfc366e9c9338",
+  "seed_tree": "a4f386a48bb3fd7f8aaf8bf442d4257d2c891df1",
+  "docker": "linux/aarch64 10 CPUs 8319438848 bytes",
+  "images": [
+    {
+      "image": "postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f",
+      "image_id": "sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f",
+      "nanocpus": 2000000000,
+      "memory": 1073741824,
+      "service": "postgres"
+    },
+    {
+      "image": "mysql:26.10@sha256:9092489f49fb59c4ba6c1425c6a59f71f864f24bf4339a5a26b718adc7a8b343",
+      "image_id": "sha256:9092489f49fb59c4ba6c1425c6a59f71f864f24bf4339a5a26b718adc7a8b343",
+      "nanocpus": 2000000000,
+      "memory": 1073741824,
+      "service": "mysql"
+    },
+    {
+      "image": "mongo:9.0@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f",
+      "image_id": "sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f",
+      "nanocpus": 2000000000,
+      "memory": 1073741824,
+      "service": "mongo"
+    }
+  ]
+}
