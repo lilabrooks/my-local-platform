@@ -12,14 +12,19 @@ at `a163fca`. [Measured source](https://github.com/lilabrooks/my-local-platform/
 
 ### Native application traffic
 
-All times below are milliseconds. Each cell gives p50 / p95 for 40 verified
-operations. All 40 paired client intervals overlapped on each engine.
+The application updated its private counter and read it back 40 times per
+condition on each engine. In the baseline it ran alone. In the other
+condition the MCP issued one read-only query per application write/readback
+pair. All 40 paired client intervals overlapped on each engine.
 
-| Engine | Read alone | Read with MCP | Write alone | Write with MCP |
-|---|---:|---:|---:|---:|
-| PostgreSQL | 0.225 / 0.296 | 0.285 / 0.389 | 0.629 / 0.946 | 0.828 / 1.194 |
-| MySQL | 0.232 / 0.352 | 0.262 / 0.372 | 1.115 / 2.102 | 1.293 / 2.119 |
-| MongoDB | 0.349 / 0.474 | 0.393 / 1.510 | 0.732 / 0.948 | 0.743 / 2.723 |
+| Engine | Concurrent read-only MCP traffic | Application read latency, p50 / p95 (ms) | Application write latency, p50 / p95 (ms) |
+|---|---|---:|---:|
+| PostgreSQL | None | 0.225 / 0.296 | 0.629 / 0.946 |
+| PostgreSQL | 1 read per pair | 0.285 / 0.389 | 0.828 / 1.194 |
+| MySQL | None | 0.232 / 0.352 | 1.115 / 2.102 |
+| MySQL | 1 read per pair | 0.262 / 0.372 | 1.293 / 2.119 |
+| MongoDB | None | 0.349 / 0.474 | 0.732 / 0.948 |
+| MongoDB | 1 read per pair | 0.393 / 1.510 | 0.743 / 2.723 |
 
 The PostgreSQL and MySQL observers each found zero pending application locks
 in 114 samples per condition. MongoDB's server-wide collection counters
@@ -31,11 +36,14 @@ this local result with its sample size. A team with a tight application
 latency budget should measure its actual query mix and headroom before
 selecting a shared limit. [Shared capacity](https://github.com/lilabrooks/my-local-platform/issues/198)
 
-| Engine | CPU ms alone / paired | Cgroup read KiB alone / paired | Cgroup write KiB alone / paired |
-|---|---:|---:|---:|
-| PostgreSQL | 44.254 / 66.049 | 0 / 0 | 320 / 328 |
-| MySQL | 56.449 / 66.340 | 32 / 0 | 432 / 5,676 |
-| MongoDB | 41.858 / 305.047 | 0 / 0 | 24 / 32 |
+| Engine | Concurrent read-only MCP traffic | Database container CPU (ms) | Container block reads (KiB) | Container block writes (KiB) |
+|---|---|---:|---:|---:|
+| PostgreSQL | None | 44.254 | 0 | 320 |
+| PostgreSQL | 1 read per pair | 66.049 | 0 | 328 |
+| MySQL | None | 56.449 | 32 | 432 |
+| MySQL | 1 read per pair | 66.340 | 0 | 5,676 |
+| MongoDB | None | 41.858 | 0 | 24 |
+| MongoDB | 1 read per pair | 305.047 | 0 | 32 |
 
 These are sums for the two blocks in each condition. Each block's
 application workload lasted 286–289 ms. Database background work and Docker
@@ -48,7 +56,7 @@ writes or CPU to individual reads.
 
 ### Migrations and maintenance
 
-| Engine | Migration alone, ms | Migration with MCP read, ms | Observed lock evidence |
+| Engine | Migration without MCP traffic (ms) | Migration with one concurrent read-only MCP query (ms) | Observed lock evidence |
 |---|---:|---:|---|
 | PostgreSQL | 1.686 | 743.387 | The reader blocked DDL in 123 observations spanning at least 741.549 ms. |
 | MySQL | 5.102 | 750.147 | The migration's pending metadata lock matched the reader's granted lock in 108 observations spanning at least 739.402 ms. |
