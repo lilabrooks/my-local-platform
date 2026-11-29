@@ -414,6 +414,26 @@ connection reuse, `busy` responses, and MySQL cancellation on an executing
 read. The [original baseline](baseline/results/2026-11-28/README.md) and
 [reproduction instructions](baseline/README.md) remain available.
 
+### Impact on a database-sharing application
+
+On the 64-row fixtures, an independent application committed and read back
+all 40 updates per condition on every engine. Short bursts varied across
+runs and engines. Use the application's own workload to set a latency budget.
+
+A 750 ms MCP read held a lock a migration needed on PostgreSQL and MySQL.
+A one-row application update beside the reader took under 1 ms on each.
+Once the migration queued, the same update took 738 ms and 748 ms,
+respectively. Give migrations a session-level lock timeout that fits the
+application's budget, or schedule them around long reads. The MCP's 15 s
+query deadline applies to its own request. The per-process admission limit
+controls how many calls can run. Set the application's lock budget separately.
+
+MongoDB sort, group and distinct returned `unavailable` with no partial
+rows when the test reduced the server memory limits below the work needed.
+Keep disk use disabled for these reads.
+[Workload, plans, lock waits and raw measurements](validation/2026-11-29-application-impact.md)
+· [Larger warm comparison with scheduled application arrivals](https://github.com/lilabrooks/my-local-platform/pull/219)
+
 ### View grants and client sessions
 
 On November 29, 2026 (UTC), the compiled stdio server at `8e2050a` ran on
