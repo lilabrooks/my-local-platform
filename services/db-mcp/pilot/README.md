@@ -1,8 +1,10 @@
 # Personal AWS database MCP pilot
 
-**Status, November 28, 2026.** The local rehearsal passed. AWS staging and the
-hourly session await owner approval. The first live question is whether two
-assumed roles receive different access to the same private dataset.
+**Status, November 28, 2026.** The personal AWS identity test passed at
+`6e4552b`. At `2ce4806`, the signed reader counted 32 ready readings on
+private MySQL in `us-east-1`, and the router denied the observer the same query.
+AWS and Terraform confirmed cleanup after each run.
+[Private MySQL run](#private-mysql-result-november-28-2026)
 
 ## Rehearse once locally
 
@@ -140,6 +142,22 @@ Destroy if the slot slips past that expiry. Complete cleanup before any
 Relay M4 session. Its inventory counts `/aws/lambda/mlp-db-mcp-router` even
 when no hourly infrastructure exists.
 
+### Identity result, November 28, 2026
+
+At commit `6e4552b`, the `TestLivePilot` command above matched both signed
+`whoami` responses to STS. The reader discovered `pilot-mysql` and received
+`unavailable` on `run_sql` because the executor was absent. The observer saw
+an empty target list and received `denied` on the same query. AWS denied
+direct Lambda invocation for both roles. CloudWatch matched all six request
+IDs to the expected caller, operation and outcome.
+
+Teardown began 55 seconds after provisioning started. At 22:07:17 UTC, 84
+seconds after the start, all nine resources were gone. The pilot state had
+zero addresses and no lock. AWS confirmed removal of the function, URL,
+three roles, three inline policies and log group. The shared M4 runtime
+inventory was empty. The private run receipt is stored at
+`.evidence/db-mcp/20261128T220553Z/identity.json`.
+
 ## Hourly run and cost
 
 The candidate targets `us-east-1`. For one hour, the observed list rate for
@@ -148,12 +166,14 @@ about $0.01, 30 GiB of gp3 about $0.0033 and one secret about $0.00056.
 The S3 gateway endpoint has no hourly fee. The fixture archive measured
 about 284 MiB. Allow for S3 requests/storage, endpoint data, Lambda, logs,
 and partial endpoint hours. With up to 100 short calls and prompt teardown,
-**$0.06 is a planning estimate** before tax and credits.
+**$0.06 is the estimate for the in-region work** before tax and credits.
+Include outbound data transfer for the operator's S3 readback when pricing a run.
 [EC2](https://aws.amazon.com/ec2/instance-types/t3/),
 [EBS](https://aws.amazon.com/ebs/pricing/),
 [PrivateLink](https://aws.amazon.com/privatelink/pricing/),
 [Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/),
-[Lambda](https://aws.amazon.com/lambda/pricing/) and
+[Lambda](https://aws.amazon.com/lambda/pricing/),
+[S3 pricing](https://aws.amazon.com/s3/pricing/) and
 [S3 gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html)
 
 Before selecting the hourly subnets, record the AZ IDs that list a
@@ -212,3 +232,53 @@ Continue cleanup beyond the reserve when necessary. Lambda can take up to
 M4 inventory before ending the session and check delayed billing separately.
 [Lambda ENI lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html)
 and [shared application validation](../../../docs/application-validation.md)
+
+### Private MySQL result, November 28, 2026
+
+At `6e4552b`, EC2 rejected the Secrets Manager endpoint policy with
+`InvalidPolicyDocument` before the database instance launched. IAM Access
+Analyzer had reported no errors. AWS gave no field-level reason. Teardown began
+after 4 minutes 39 seconds. At 22:45:19 UTC, both Terraform states and the
+pilot's AWS inventory were empty. The receipt for this attempt is
+`.evidence/db-mcp/20261128T221937Z/mysql.json`.
+
+The retry at `2ce4806` used two endpoint policy statements. Each requires
+an exact `aws:PrincipalArn` match on the same reader secret. The fixture role
+can publish a version and the executor role can read it. The regression test
+failed on the original policy. All six Terraform pilot tests and the Docker
+TLS rehearsal passed with the fix. AWS accepted the policy in `use1-az1`.
+The operator and the EC2 fixture both verified the staged archive's SHA-256.
+The fixture on the private `t3.small` verified TLS, counted 32 ready readings
+and confirmed MySQL denied a base-table read and a zero-row update.
+
+The hourly command used the compiled MCP bridge and two assumed roles.
+
+```sh
+MLP_USE_REAL_AWS=1 PILOT_PHASE=hourly go -C services/db-mcp test \
+  -tags=awspilot -count=1 -timeout=3m -v -run '^TestLivePilot$' ./internal/pilot
+```
+
+The reader discovered only `pilot-mysql` and got `[[32]]` from `run_sql`.
+The observer discovered zero targets and got `denied` when it named the
+same target and submitted the same query. AWS denied all four direct Lambda
+invocation permission checks. CloudWatch matched all six requests at the
+router. Of those six request IDs, only the reader's `run_sql` appeared at the
+executor through the final five-second recheck. CloudTrail recorded successful `PutSecretValue` by the
+fixture and `GetSecretValue` by the executor. Both events carried a VPC
+endpoint ID.
+
+Teardown started at 22:58:00 UTC, 11 minutes 36 seconds after provisioning
+began. Terraform removed all 39 managed resources. At 23:18:11 UTC, 20 minutes
+11 seconds into the 35-minute cleanup window, AWS showed the instance
+terminated and all three captured network interfaces gone. The pilot's
+remaining compute, IAM, network, secret, log and S3 inventory was empty,
+including object versions and multipart uploads. The pilot and M4 states
+each had zero managed resources and no lock. Both temporary caller profiles
+and the local fixture archive were removed. The private retry receipt is
+`.evidence/db-mcp/20261128T224624Z/mysql.json`.
+
+The owner approved US$0.25 for both attempts combined. The estimate reserved
+US$0.07 for the first attempt and US$0.12 for the retry, including outbound
+S3 transfers and a full hour of compute and endpoint charges for the retry.
+The shared project budget showed US$0.00 posted at cleanup. Final charges
+were still pending. [AWS Budgets updates](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html)

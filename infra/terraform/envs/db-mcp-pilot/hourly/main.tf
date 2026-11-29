@@ -127,9 +127,12 @@ resource "aws_vpc_endpoint" "secret" {
   subnet_ids          = [aws_subnet.private.id]
   private_dns_enabled = true
   security_group_ids  = [aws_security_group.role["secret-endpoint"].id]
+  # Match each caller's role ARN in the request. Both roles are created in this apply.
   policy = jsonencode({ Version = "2012-10-17", Statement = [
-    { Effect = "Allow", Principal = { AWS = aws_iam_role.fixture.arn }, Action = "secretsmanager:PutSecretValue", Resource = aws_secretsmanager_secret.reader.arn },
-    { Effect = "Allow", Principal = { AWS = aws_iam_role.executor.arn }, Action = "secretsmanager:GetSecretValue", Resource = aws_secretsmanager_secret.reader.arn }
+    { Effect = "Allow", Principal = "*", Action = "secretsmanager:PutSecretValue", Resource = aws_secretsmanager_secret.reader.arn,
+    Condition = { ArnEquals = { "aws:PrincipalArn" = aws_iam_role.fixture.arn } } },
+    { Effect = "Allow", Principal = "*", Action = "secretsmanager:GetSecretValue", Resource = aws_secretsmanager_secret.reader.arn,
+    Condition = { ArnEquals = { "aws:PrincipalArn" = aws_iam_role.executor.arn } } }
   ] })
 }
 resource "aws_iam_role" "fixture" {

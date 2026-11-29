@@ -245,9 +245,10 @@ password lookup. These timings describe this local run.
 
 ## Personal AWS pilot and adoption
 
-**Status.** The Go client, IAM router and private MySQL executor have passed
-a local two-role rehearsal. Live AWS identity, permissions, routing and
-teardown still need a personal-account run.
+**Status, November 28, 2026.** The personal AWS identity check passed at
+`6e4552b`. At `2ce4806`, the signed reader counted 32 ready readings on a
+private EC2-hosted MySQL instance, and the router denied the observer the
+same query. [Personal AWS results](pilot/README.md#private-mysql-result-november-28-2026)
 
 Use `make db-mcp-pilot-test` to repeat the signed client and verified-TLS MySQL
 check on a random loopback port. The entitled role counted 32 ready readings.
@@ -272,8 +273,10 @@ credential rotation and MongoDB member discovery and failover against the
 company's own deployment before expanding access.
 
 Record a live result for each engine and hosting configuration before
-claiming that configuration on AWS. A single-account MySQL result leaves
-cross-account trust, the PostgreSQL path and the MongoDB topology open.
+claiming that configuration on AWS. RDS and Aurora MySQL, PostgreSQL,
+self-hosted MongoDB, DocumentDB and cross-account trust each still need
+their own AWS validation. Shared-load fairness and quotas still need a test
+with two callers who both have database access.
 
 ### Aurora MySQL and Amazon DocumentDB
 

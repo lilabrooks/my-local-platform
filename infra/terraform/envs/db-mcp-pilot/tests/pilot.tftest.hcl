@@ -91,6 +91,21 @@ run "private_dependency_contract" {
   command = plan
   module { source = "./hourly" }
   override_resource {
+    target          = aws_iam_role.fixture
+    override_during = plan
+    values          = { arn = "arn:aws:iam::${join("", ["0000", "0000", "0001"])}:role/mlp-db-mcp-fixture" }
+  }
+  override_resource {
+    target          = aws_iam_role.executor
+    override_during = plan
+    values          = { arn = "arn:aws:iam::${join("", ["0000", "0000", "0001"])}:role/mlp-db-mcp-executor" }
+  }
+  override_resource {
+    target          = aws_secretsmanager_secret.reader
+    override_during = plan
+    values          = { arn = "arn:aws:secretsmanager:us-east-1:${join("", ["0000", "0000", "0001"])}:secret:mlp-db-mcp-reader-picked" }
+  }
+  override_resource {
     target          = aws_security_group.role["executor"]
     override_during = plan
     values          = { id = "sg-0123456789abcdef0" }
@@ -134,5 +149,19 @@ run "private_dependency_contract" {
       strcontains(aws_instance.fixture.user_data, var.bundle_sha256)
     )
     error_message = "The hourly plan lost a private network, image-version, credential, TLS host or teardown prerequisite."
+  }
+  assert {
+    condition = (
+      aws_iam_role.fixture.arn != aws_iam_role.executor.arn &&
+      length(jsondecode(aws_vpc_endpoint.secret.policy).Statement) == 2 &&
+      alltrue([for s in jsondecode(aws_vpc_endpoint.secret.policy).Statement :
+        s.Effect == "Allow" && s.Principal == "*" && s.Resource == aws_secretsmanager_secret.reader.arn
+      ]) &&
+      try({ for s in jsondecode(aws_vpc_endpoint.secret.policy).Statement : s.Action => s.Condition.ArnEquals["aws:PrincipalArn"] }, {}) == {
+        "secretsmanager:PutSecretValue" = aws_iam_role.fixture.arn
+        "secretsmanager:GetSecretValue" = aws_iam_role.executor.arn
+      }
+    )
+    error_message = "The Secrets Manager endpoint must bind writes to the fixture role and reads to the executor role on the single reader secret, using exact principal ARN conditions."
   }
 }
