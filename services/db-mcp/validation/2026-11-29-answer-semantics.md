@@ -35,6 +35,12 @@ data. [SQL fixture and controls][sql] · [MongoDB fixture and controls][mongo]
 | Group by label, group sizes from smallest to largest | 1, 1, 1, 1, 2 | 1, 2, 3 | 1, 1, 1, 1, 2 |
 | IDs ordered by ascending label, nulls first, then ascending ID | 5, 6, 2, 1, 4, 3 | 5, 6, 1, 2, 3, 4 | 5, 6, 2, 1, 4, 3 |
 
+On the pinned PostgreSQL Alpine image, the default musl `en_US.utf8`
+collation and explicit `COLLATE "C"` gave the PostgreSQL order above.
+A native control using deterministic ICU `en-US` on the same server ordered
+the IDs as 5, 6, 1, 2, 3, 4. All three collations matched only ID 1 for
+`label = 'cafe'`.
+
 SQL used `GROUP BY label` and `ORDER BY label ASC NULLS FIRST, id ASC`.
 The native MySQL control used its ascending null order. MongoDB used
 `$group` with `$sum: 1` and the ordered sort document `{"label":1,"id":1}`
@@ -88,6 +94,12 @@ If a MySQL target promises distinguishable instants, qualify new reader
 sessions in UTC and repeat the check on a reused connection. The driver
 location alone did not preserve that distinction. Returning a reviewed
 epoch field is another option to qualify on the target view.
+
+In a separate native control on the pinned MySQL image, ordinary, `MERGE`
+and `TEMPTABLE` views projecting the timestamp all returned the earlier
+epoch twice when the New York session applied `UNIX_TIMESTAMP` to it.
+A view that computed `UNIX_TIMESTAMP(instant_at) AS epoch` directly from
+the base table returned both original epoch values in that same session.
 
 ## Type mismatches and precision
 
