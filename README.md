@@ -196,7 +196,8 @@ With Go 1.27 and Docker Compose, run `make db-mcp-demo` from the repository
 root. It verifies that each reader counts 32 ready readings out of 64 and
 that each database denies writes and reads of the underlying records.
 Run `make db-mcp-down` to remove the fixture containers, volumes and
-generated logins.
+generated logins. For the prompts, tool calls and replies from a local
+session, see the [Claude Code examples](services/db-mcp/claude-code-examples.md).
 
 In the personal AWS pilot, the signed reader counted 131,136 synthetic
 readings on each engine. An observer could discover no targets and was

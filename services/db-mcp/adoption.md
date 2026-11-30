@@ -23,6 +23,8 @@ and the archive tools in the download instructions. Leave loopback ports
 write. The demo removes its fixtures and passwords and leaves the executable
 in `bin/`.
 
+To try the fixtures interactively, follow the [Claude Code examples](claude-code-examples.md).
+
 ## 2. Choose the runtime and prepare one private target
 
 For a direct `--catalog` trial, run the MCP client on a trusted workstation
