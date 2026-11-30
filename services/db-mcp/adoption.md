@@ -114,6 +114,14 @@ deployments were removed. If you will deploy the standalone 64-record
 package on AWS, verify its signed total there. Its existing signed evidence
 is local. [Expanded AWS results](validation/2026-11-29-expanded-aws-pilot.md)
 
+If your team already runs the database, keep it on its current host. The
+pilot Terraform provisions and seeds a disposable EC2 instance. To use
+an existing endpoint, adapt the executor's target configuration, private
+DNS and routing, TLS trust, reader secret and native view grants. Lambda
+can run the router and executor in this setup without a dedicated EC2
+instance or an EKS cluster for the MCP.
+[Lambda connectivity to a VPC](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html)
+
 For your trial, have the dataset owner supply a known total and a filtered
 count for the team's staging view. Check both through the signed client,
 then use the observer to request that same target by name. Match each

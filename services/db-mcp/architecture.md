@@ -67,8 +67,12 @@ one remote MCP URL would need to provide a Streamable HTTP endpoint.
 [Bridge implementation](internal/pilot/client.go) ·
 [MCP Streamable HTTP specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
 
-Each deployment runs one database on private EC2. `PILOT_ENGINE` selects
-MySQL (`mysql`), PostgreSQL (`postgres`) or self-hosted MongoDB (`mongodb`).
+Lambda runs the router and executor. In the pilot, EC2 hosted just the
+disposable database and its synthetic data. For each deployment,
+`PILOT_ENGINE` selected MySQL (`mysql`), PostgreSQL (`postgres`) or
+self-hosted MongoDB (`mongodb`). A team can keep its database on its
+existing host and connect the executor to its approved private endpoint.
+[Using an existing AWS database](adoption.md#4-add-shared-access-when-the-team-needs-it)
 The private Lambda executor checks the role and target, retrieves the reader
 password from Secrets Manager and queries the approved view over verified TLS.
 In the signed local rehearsal with test identities, the reader counted 32
