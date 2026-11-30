@@ -196,16 +196,15 @@ SELECT epoch FROM epoch_clock ORDER BY id;
 DROP DATABASE mcp_epoch_control;
 ```
 
-## Replica evidence still needed
+## Replica reads
 
-Schedule the remaining part of [#195][issue] when a target first enables
-SQL replica reads or MongoDB replica-set read preference, or before
-promising a freshness bound. Bring up the corresponding local replicated
-topology, commit a unique marker on the writer and establish which member
-served each probe. Record elapsed time until the MCP sees the marker, the
-result during a controlled interruption, and the first ordinary read that
-recovers. The current standalone fixtures cannot measure these outcomes.
-AWS-hosted deployment behavior, Aurora and DocumentDB each need their
+A separate two-member MongoDB fixture completed the local replica check
+for [#195][issue]. It identified which member served each successful MCP
+read, timed the first visible marker and checked the same client's reads
+during and after secondary maintenance. [Replica results and commands](2026-11-29-mongodb-replica-reads.md)
+
+Qualify the actual topology before promising a freshness bound. SQL
+replicas, AWS-hosted deployments, Aurora and DocumentDB each need their
 own target evidence. [Hosting qualification][hosting]
 
 [compose]: ../../../local/docker-compose.db-mcp.yml

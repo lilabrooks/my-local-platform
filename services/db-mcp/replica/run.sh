@@ -91,4 +91,6 @@ for port in 59195 59196; do
 done
 "${compose[@]}" exec -T primary "${shell[@]}" 'mongodb://localhost:59195/admin?directConnection=true' --file /replica/bootstrap.js
 DB_MCP_REPLICA_RUN="$scratch" GOWORK=off go test -tags=replica -count=1 -v \
-  -run '^TestMongoReplicaFreshness$' -timeout=2m ./internal/dbmcp
+  -run '^TestMongoReplicaFreshness$' -timeout=2m ./internal/dbmcp | tee "$scratch/probe.log"
+# go test also exits zero when a filter matches no tests.
+grep -q '^--- PASS: TestMongoReplicaFreshness (' "$scratch/probe.log"
