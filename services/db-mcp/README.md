@@ -187,8 +187,9 @@ Put data suitable for the client into the approved view. Selected scalar
 values can enter the model's context as returned. The application audit on
 stderr records a request ID, the local user label, operation, outcome, elapsed
 time and response bytes. It includes the target and object once resolved
-against the catalog. On success, `rows` counts the results prepared for the
-client. A `mongo_count` of zero is one result. A receipt includes
+against the catalog. On success, `rows` counts the rows prepared for the
+client by `run_sql`, `mongo_find`, `mongo_aggregate` and `mongo_distinct`.
+`mongo_count` records 1, including a zero count, and the other tools record 0. A receipt includes
 `truncated: true` only when the server omitted rows to fit a row or byte limit.
 Query text, parameter values and returned rows stay out of the audit.
 Client transcripts and the database's own logging have their own retention

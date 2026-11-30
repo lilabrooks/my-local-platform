@@ -66,7 +66,7 @@
     }
   },
   "mongo_aggregate": {
-    "description": "Aggregate with $match, $sort, $limit and $group count accumulators. Results hold at most 50 rows and 32 KiB. The server reduces the limit argument above 50 to 50 and refuses values below 1. truncated: true means rows were omitted.",
+    "description": "Aggregate with $match, $sort, $limit and $group count accumulators. Results hold at most 50 rows and 32 KiB. The server reduces the limit argument above 50 to 50 and refuses values below 1. truncated: true means rows were omitted. Rows dropped by your own $limit stage don't set it.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -132,7 +132,7 @@
     }
   },
   "run_sql": {
-    "description": "Read an approved view with SELECT, ? parameters, comparisons, COUNT(*), GROUP BY, ORDER BY and LIMIT. Use COUNT(*) AS total for a consistent column label. Results hold at most 50 rows and 32 KiB. The server reduces max_rows above 50 to 50 and refuses values below 1. truncated: true means rows were omitted.",
+    "description": "Read an approved view with SELECT, ? parameters, comparisons, COUNT(*), GROUP BY, ORDER BY and LIMIT. Use COUNT(*) AS total for a consistent column label. Results hold at most 50 rows and 32 KiB. The server reduces max_rows above 50 to 50 and refuses values below 1. truncated: true means rows were omitted. Rows left out by your own LIMIT don't set it.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
