@@ -126,16 +126,33 @@ exception created exclusively for the trial.
 In the signed AWS pilot, Claude Code starts the same executable over stdio.
 The platform team can build it once per OS and CPU architecture and
 distribute it on managed laptops or in a development image. The team gives
-the engineer the router's HTTPS Lambda Function URL and an authorized AWS
-profile. Each deployment serves one target. The team sets `PILOT_ENGINE`
+the engineer the router's HTTPS Lambda Function URL and the ARN of the
+pilot's reader role. Each deployment serves one target. The team sets `PILOT_ENGINE`
 and the private executor's `DATABASE_HOST`. The executor retrieves the
 database reader's password from Secrets Manager. [How the signed bridge works](architecture.md#follow-the-signed-aws-pilot)
 
 Replace the executable path, URL and profile below with the values for
-your deployment. If `team-reader` is an IAM Identity Center profile, sign
-in with `aws sso login --profile team-reader`. If the reader role uses a
-separate SSO source profile, sign in with that source profile. The bridge
-requires `MLP_USE_REAL_AWS=1` in its environment. [AWS CLI sign-in](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html)
+your deployment. The router accepts only sessions of the pilot's reader
+and observer roles, so `team-reader` must assume the reader role. Set its
+`role_arn` to the reader ARN from the `caller_roles` output and its
+`source_profile` to the profile you sign in with. A fixed
+`role_session_name` puts your name in the router's audit records.
+
+```ini
+[profile team-reader]
+role_arn = arn:aws:iam::<account-id>:role/mlp-db-mcp-reader
+source_profile = team-sso
+role_session_name = <your-user-name>
+```
+
+Sign in with the source profile, for example `aws sso login --profile team-sso`.
+An IAM Identity Center profile used directly signs in as its own
+permission-set role, and the pilot returns HTTP 403. As deployed, both
+roles trust only the pilot's `operator_arn`. To let another engineer use
+the pilot, add their principal to that trust policy. The bridge requires
+`MLP_USE_REAL_AWS=1` in its environment.
+[Role profiles](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-role.html) ·
+[AWS CLI sign-in](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html)
 
 ```sh
 claude mcp add-json --scope local team-aws '{
