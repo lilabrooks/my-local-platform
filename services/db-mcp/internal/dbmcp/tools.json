@@ -1,6 +1,6 @@
 {
   "describe_table": {
-    "description": "Return the fields the catalog exposes for this object.",
+    "description": "List the fields the catalog exposes for this object. Unlisted fields are unavailable through this server and may still exist in the underlying data.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -14,7 +14,7 @@
     }
   },
   "explain_query": {
-    "description": "Return plan operators for an approved SQL query or MongoDB aggregation, without execution statistics.",
+    "description": "Explain compiled SQL or a MongoDB aggregation pipeline with the server-added row limit. Return distinct operator names without execution statistics. MongoDB explains pipelines only and may omit stages. MySQL can withhold a view's plan from a view-only reader.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -66,7 +66,7 @@
     }
   },
   "mongo_aggregate": {
-    "description": "Aggregate with $match, $sort, $limit and $group count accumulators.",
+    "description": "Aggregate with $match, $sort, $limit and $group count accumulators. Results hold at most 50 rows and 32 KiB. The server reduces the limit argument above 50 to 50 and refuses values below 1. truncated: true means rows were omitted. Rows dropped by your own $limit stage don't set it.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -75,7 +75,7 @@
         "database": {"title": "Database", "type": "string"},
         "collection": {"title": "Collection", "type": "string"},
         "pipeline": {"items": {"additionalProperties": true, "type": "object"}, "title": "Pipeline", "type": "array"},
-        "limit": {"default": 50, "title": "Limit", "type": "integer"}
+        "limit": {"default": 50, "description": "At most 50 rows and 32 KiB per result. Values above 50 use 50. Values below 1 are refused. truncated: true means rows were omitted.", "title": "Limit", "type": "integer"}
       },
       "title": "mongo_aggregateArguments",
       "required": ["target", "database", "collection", "pipeline"]
@@ -97,7 +97,7 @@
     }
   },
   "mongo_distinct": {
-    "description": "Return a bounded set of distinct values of an approved field.",
+    "description": "Return distinct values of an approved field. Results hold at most 50 rows and 32 KiB. The server reduces the limit argument above 50 to 50 and refuses values below 1. truncated: true means rows were omitted.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -107,14 +107,14 @@
         "collection": {"title": "Collection", "type": "string"},
         "field": {"title": "Field", "type": "string"},
         "filter": {"anyOf": [{"additionalProperties": true, "type": "object"}, {"type": "null"}], "default": null, "title": "Filter"},
-        "limit": {"default": 50, "title": "Limit", "type": "integer"}
+        "limit": {"default": 50, "description": "At most 50 rows and 32 KiB per result. Values above 50 use 50. Values below 1 are refused. truncated: true means rows were omitted.", "title": "Limit", "type": "integer"}
       },
       "title": "mongo_distinctArguments",
       "required": ["target", "database", "collection", "field"]
     }
   },
   "mongo_find": {
-    "description": "Read approved fields with scalar comparisons, inclusion projection and sort.",
+    "description": "Read approved fields with scalar comparisons, inclusion projection and sort. Results hold at most 50 rows and 32 KiB. The server reduces the limit argument above 50 to 50 and refuses values below 1. truncated: true means rows were omitted.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -125,14 +125,14 @@
         "filter": {"anyOf": [{"additionalProperties": true, "type": "object"}, {"type": "null"}], "default": null, "title": "Filter"},
         "projection": {"anyOf": [{"additionalProperties": {"type": "integer"}, "type": "object"}, {"type": "null"}], "default": null, "title": "Projection"},
         "sort": {"anyOf": [{"additionalProperties": {"type": "integer"}, "type": "object"}, {"type": "null"}], "default": null, "title": "Sort"},
-        "limit": {"default": 50, "title": "Limit", "type": "integer"}
+        "limit": {"default": 50, "description": "At most 50 rows and 32 KiB per result. Values above 50 use 50. Values below 1 are refused. truncated: true means rows were omitted.", "title": "Limit", "type": "integer"}
       },
       "title": "mongo_findArguments",
       "required": ["target", "database", "collection"]
     }
   },
   "run_sql": {
-    "description": "Read an approved view using SELECT, ? parameters, comparisons, COUNT(*), GROUP BY, ORDER BY and LIMIT.",
+    "description": "Read an approved view with SELECT, ? parameters, comparisons, COUNT(*), GROUP BY, ORDER BY and LIMIT. Use COUNT(*) AS total for a consistent column label. Results hold at most 50 rows and 32 KiB. The server reduces max_rows above 50 to 50 and refuses values below 1. truncated: true means rows were omitted. Rows left out by your own LIMIT don't set it.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -141,7 +141,7 @@
         "database": {"title": "Database", "type": "string"},
         "sql": {"title": "Sql", "type": "string"},
         "params": {"anyOf": [{"items": {}, "type": "array"}, {"type": "null"}], "default": null, "title": "Params"},
-        "max_rows": {"default": 50, "title": "Max Rows", "type": "integer"}
+        "max_rows": {"default": 50, "description": "At most 50 rows and 32 KiB per result. Values above 50 use 50. Values below 1 are refused. truncated: true means rows were omitted.", "title": "Max Rows", "type": "integer"}
       },
       "title": "run_sqlArguments",
       "required": ["target", "database", "sql"]

@@ -108,7 +108,15 @@ func TestSignedExecutorOutcomes(t *testing.T) {
 	t.Cleanup(func() { _ = session.Close() })
 
 	receipts := map[string]string{}
-	for _, want := range []string{"unavailable", "ok", "denied", "invalid_query", "timeout", "canceled", "busy", "refused", "ok"} {
+	var byteLimitedID string
+	for _, tc := range []struct {
+		outcome   string
+		truncated bool
+	}{
+		{"unavailable", false}, {"ok", false}, {"denied", false}, {"invalid_query", false}, {"timeout", false},
+		{"canceled", false}, {"busy", false}, {"refused", false}, {"ok", false}, {"ok", true},
+	} {
+		want := tc.outcome
 		query := "SELECT station FROM readings WHERE state = ?"
 		if want == "refused" {
 			query = "SELECT station FROM excluded"
@@ -122,6 +130,7 @@ func TestSignedExecutorOutcomes(t *testing.T) {
 		dbmcp.CheckOutcomeRedaction(t, data)
 		var body struct {
 			OK        bool
+			Truncated bool
 			Code      string
 			RequestID string `json:"request_id"`
 			Rows      json.RawMessage
@@ -133,8 +142,13 @@ func TestSignedExecutorOutcomes(t *testing.T) {
 			t.Fatal("missing or duplicated signed result")
 		}
 		if want == "ok" {
-			if string(body.Rows) != `[["fixture-control-value"]]` {
-				t.Fatal("signed follow-on read lost the expected row")
+			wantRows := `[["fixture-control-value"]]`
+			if tc.truncated {
+				wantRows = "[]"
+				byteLimitedID = body.RequestID
+			}
+			if string(body.Rows) != wantRows || body.Truncated != tc.truncated {
+				t.Fatal("signed read returned unexpected rows or truncation")
 			}
 		} else if body.Code != want || body.Rows != nil {
 			t.Fatalf("signed %s outcome: %s", want, data)
@@ -153,6 +167,7 @@ func TestSignedExecutorOutcomes(t *testing.T) {
 				RoleID                                     string `json:"role_id"`
 				Caller, Operation, Outcome, Target, Object string
 				Rows                                       *int
+				Truncated                                  *bool
 				Bytes                                      int
 				Elapsed                                    int64 `json:"elapsed_ms"`
 				Admitted                                   *bool `json:"db_admitted"`
@@ -162,6 +177,13 @@ func TestSignedExecutorOutcomes(t *testing.T) {
 			if err := dec.Decode(&e); err != nil || e.Caller != caller || e.Operation != "run_sql" || e.Target != pilot.MySQL.Target() ||
 				receipts[e.ID] != e.Outcome || e.Outcome == "" || seen[e.ID] || e.Outcome != "ok" && e.Rows != nil {
 				t.Fatal("unmatched signed audit receipt")
+			}
+			if e.ID == byteLimitedID && log == &executorLog {
+				if e.Truncated == nil || !*e.Truncated || e.Rows == nil || *e.Rows != 0 {
+					t.Fatal("executor audit missed the row omitted during final byte fitting")
+				}
+			} else if e.Truncated != nil {
+				t.Fatal("unexpected truncation field on a complete read, error or router receipt")
 			}
 			seen[e.ID] = true
 		}

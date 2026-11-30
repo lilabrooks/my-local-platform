@@ -172,8 +172,11 @@ func installOutcomeSQL(t *testing.T, tools *Tools, target *Target, connectErr er
 func InstallSignedOutcomeFixture(t *testing.T, tools *Tools, target *Target) {
 	t.Helper()
 	serverError := func(code uint16) error { return &mysql.MySQLError{Number: code, Message: nativeMarker} }
+	// This row fits the native row prefix. Only the final response metadata
+	// pushes the encoded result past the byte budget.
+	wide := &outcomeRows{columns: []string{"station"}, row: []driver.Value{strings.Repeat("x", ByteLimit-32)}}
 	installOutcomeSQL(t, tools, target, nil,
 		sqlReply{afterRow: serverError(1712)}, sqlReply{}, sqlReply{queryErr: serverError(1142)},
 		sqlReply{queryErr: serverError(1054)}, sqlReply{queryErr: serverError(3024)},
-		sqlReply{queryErr: context.Canceled}, sqlReply{queryErr: serverError(1040)}, sqlReply{})
+		sqlReply{queryErr: context.Canceled}, sqlReply{queryErr: serverError(1040)}, sqlReply{}, sqlReply{rows: wide})
 }

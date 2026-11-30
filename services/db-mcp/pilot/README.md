@@ -87,9 +87,10 @@ Both the router and the executor reserve audit capacity before sending work
 downstream. An entitled caller receives `unavailable` if either component
 cannot record its outcome. An executor `ok` record can precede a router
 failure that withholds the rows from the caller. Correlate both components
-by request ID. The pilot verifier requires a healthy audit record for each
-expected outcome. An unverified identity still receives HTTP 403. If the
-router recovers from a failed audit of that denial, it records
+by request ID. When the executor omits rows to fit the row or byte limit,
+its successful receipt includes `truncated: true`. The pilot verifier requires
+a healthy audit record for each expected outcome. An unverified identity still
+receives HTTP 403. If the router recovers from a failed audit of that denial, it records
 `audit_state: "response_denied"` with `denied` in both `attempted_outcome`
 and `outcome`. [Audit failures and recovery](../README.md#when-the-audit-destination-stops-reading)
 
