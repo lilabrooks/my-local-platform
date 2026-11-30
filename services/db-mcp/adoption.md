@@ -1,8 +1,24 @@
 # Adopt the database MCP
 
+**Draft.** The standalone runtime instructions are awaiting a test in a
+fresh Claude Code workspace against all three local databases.
+[Standalone client trial (#233)](https://github.com/lilabrooks/my-local-platform/issues/233)
+
 Start with one engineer and one approved non-production database. Engineers
 can read approved data, inspect metadata and query plans, and check their
 identity. The MCP exposes no write, schema-change or administration tools.
+
+**Available today.** Claude Code runs the Go executable (`mlp-db-mcp`)
+locally for development, demos and testing. Engineers can also use it to query
+an approved private database directly or to sign requests to a deployed AWS pilot.
+
+**Planned for day-to-day team use.** The platform team would deploy the Go
+MCP service once per participating AWS environment and update it centrally.
+Engineers who can reach that environment from Claude Code would need only
+its HTTPS `/mcp` URL and their own team sign-in. They would share the URL,
+and each engineer's grants would determine which targets they can read.
+[Shared endpoint plan (#231)](https://github.com/lilabrooks/my-local-platform/issues/231) ·
+[AWS hosting decision (#232)](https://github.com/lilabrooks/my-local-platform/issues/232)
 
 ## 1. Run the demo in your own workspace
 
@@ -52,19 +68,43 @@ GOWORK=off CGO_ENABLED=0 go -C services/db-mcp build -trimpath \
    Set `tls = "verify"` and supply `ca_file` for a private CA. Put the reader
    password in a protected file outside Git and set `password_file` to its path.
    Relative paths resolve beside the catalog. Assign password and CA rotation.
-3. **The engineer** registers a stdio server in the MCP client. Replace
-   both example paths with absolute paths on the host that runs it.
+3. **The engineer** registers the executable in Claude Code. Run this command
+   from the project where you'll use it. Replace both paths with absolute
+   paths on the machine running Claude Code. [Claude Code MCP setup](https://code.claude.com/docs/en/mcp)
 
-```json
-{
-  "mcpServers": {
-    "team-data": {
-      "command": "/opt/team-tools/bin/mlp-db-mcp",
-      "args": ["--catalog", "/etc/team-data/staging.toml"]
-    }
-  }
-}
+```sh
+claude mcp add-json --scope local team-data '{
+  "type": "stdio",
+  "command": "/opt/team-tools/bin/mlp-db-mcp",
+  "args": ["--catalog", "/etc/team-data/staging.toml"]
+}'
 ```
+
+Ask Claude to use `team-data` to list the targets. Each name returned by
+`list_targets` identifies one catalog entry. Use your team's target and
+view names for a private trial.
+
+To try the same flow on the demo first, start its fixtures from the starter
+or project root and leave them running. Then register a separate server
+whose catalog is the demo's `services/db-mcp/demo.toml`. Its relative
+`password_file` entries point at the passwords the fixtures write under
+`local/tmp/db-mcp`. Use absolute paths in the registration.
+
+```sh
+GOWORK=off go -C services/db-mcp run ./cmd/db-mcp-fixtures -root ../.. up
+claude mcp add-json --scope local team-demo '{
+  "type": "stdio",
+  "command": "/absolute/path/to/project/bin/mlp-db-mcp",
+  "args": ["--catalog", "/absolute/path/to/project/services/db-mcp/demo.toml"]
+}'
+```
+
+Ask “How many readings are ready on `demo-postgres`?” Claude can call
+`list_databases` on that target, then pass `demo-postgres` and `meter_demo`
+to `run_sql`. The executable looks up the host and reader in the catalog and
+queries the approved `public.readings` view on PostgreSQL at
+`127.0.0.1:58432`. When you're done, run `claude mcp remove --scope local
+team-demo`, then the fixture command with `down` and then `verify-down`.
 
 Restart the session after a catalog change. Direct stdio trusts the OS user
 who controls the process and its files. `whoami` reports that local account.
@@ -84,8 +124,23 @@ known count succeeds again. Keep the request IDs.
 [Client query examples](README.md#connect-an-mcp-client) ·
 [Private-target acceptance checks](validation/team-adoption-testing.md#qualify-one-private-target-end-to-end)
 
-Collect the metadata-only audit from stderr. It omits query text, parameters
-and results. Agree on client transcript retention because the client sees
+Collect the metadata-only audit from the server's stderr. It omits query
+text, parameters and results. An MCP client may capture, forward or ignore
+a stdio server's stderr, so register a small wrapper that appends it to a
+private file. Use the wrapper's path as the `command` in the registration.
+A file keeps accepting receipts. An unread pipe fills, and then the server
+withholds results. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#stdio) ·
+[When the audit stops reading](README.md#when-the-audit-destination-stops-reading)
+
+```sh
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+exec /opt/team-tools/bin/mlp-db-mcp --catalog /etc/team-data/staging.toml \
+  2>>"$HOME/team-data-audit.log"
+```
+
+Agree on client transcript retention because the client sees
 the rows. Compare application reads and writes with and without MCP traffic.
 Use the application's latency budget and the database owner's lock-wait
 and connection limits to decide how many readers to admit. [Workload and capacity checks](validation/team-adoption-testing.md#protect-the-shared-application-under-load)
@@ -101,15 +156,55 @@ exception created exclusively for the trial.
 
 ## 4. Add shared access when the team needs it
 
-The signed pilot runs a stdio bridge on the client, an IAM-authenticated
-Lambda router and a private executor. Each deployment selects one database
-using `PILOT_ENGINE`. Install the `mlp-db-mcp` executable wherever the MCP
-client runs. A platform team can build it once per OS and CPU architecture
-and distribute it on managed laptops or in a development image. Configure
-the client to launch it with `--aws-url` and the router URL. Engineers use
-their own AWS sign-in and permitted role. The executor retrieves the database
-password from Secrets Manager. Go is used to build the executable and
-Docker to run the local demo. [How stdio and the signed bridge work](architecture.md#follow-the-signed-aws-pilot)
+In the signed AWS pilot, Claude Code starts the same executable over stdio.
+The platform team can build it once per OS and CPU architecture and
+distribute it on managed laptops or in a development image. The team gives
+the engineer the router's HTTPS Lambda Function URL and the ARN of the
+pilot's reader role. Each deployment serves one target. The team sets `PILOT_ENGINE`
+and the private executor's `DATABASE_HOST`. The executor retrieves the
+database reader's password from Secrets Manager. [How the signed bridge works](architecture.md#follow-the-signed-aws-pilot)
+
+Replace the executable path, URL and profile below with the values for
+your deployment. The router accepts only sessions of the pilot's reader
+and observer roles, so `team-reader` must assume the reader role. Set its
+`role_arn` to the reader ARN from the `caller_roles` output and its
+`source_profile` to the profile you sign in with. A fixed
+`role_session_name` puts your name in the router's audit records.
+
+```ini
+[profile team-reader]
+role_arn = arn:aws:iam::<account-id>:role/mlp-db-mcp-reader
+source_profile = team-sso
+role_session_name = <your-user-name>
+```
+
+Sign in with the source profile, for example `aws sso login --profile team-sso`.
+An IAM Identity Center profile used directly signs in as its own
+permission-set role, and the pilot returns HTTP 403. As deployed, both
+roles trust only the pilot's `operator_arn`. To let another engineer use
+the pilot, add their principal to that trust policy. The bridge requires
+`MLP_USE_REAL_AWS=1` in its environment.
+[Role profiles](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-role.html) ·
+[AWS CLI sign-in](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html)
+
+```sh
+claude mcp add-json --scope local team-aws '{
+  "type": "stdio",
+  "command": "/opt/team-tools/bin/mlp-db-mcp",
+  "args": ["--aws-url", "https://<url-id>.lambda-url.<region>.on.aws"],
+  "env": {
+    "AWS_PROFILE": "team-reader",
+    "MLP_USE_REAL_AWS": "1"
+  }
+}'
+```
+
+Ask Claude to use `team-aws` to list the targets. On a PostgreSQL pilot,
+the router returns `pilot-postgres` to the reader and an empty list to the
+observer. For a count of ready readings, Claude can call `list_databases`
+on `pilot-postgres`, then pass that target and `meter_demo` to `run_sql`.
+The bridge signs each call with the engineer's AWS credentials. The router
+checks the role and target before the executor queries the `readings` view.
 
 In the signed local rehearsal, the reader counted 32
 ready readings out of 64 and the observer was denied on MySQL, PostgreSQL
