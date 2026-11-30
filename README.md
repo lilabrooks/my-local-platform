@@ -209,6 +209,12 @@ then run `make demo` from its root. [Starter download](services/db-mcp/README.md
 · [Client setup](services/db-mcp/README.md#connect-an-mcp-client)
 · [MCP architecture](services/db-mcp/architecture.md)
 
+The planned team endpoint would use **MCP Streamable HTTP over HTTPS**.
+Engineers could add one URL to their MCP client and sign in with team SSO
+to read their approved views. The team could update the server centrally
+without distributing the Go bridge to each workstation.
+[Shared endpoint milestone (#8)](https://github.com/lilabrooks/my-local-platform/milestone/8)
+
 ## Relay
 
 `relay` accepts tenant events, records their history in Postgres, writes them
