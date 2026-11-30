@@ -62,10 +62,7 @@ AWS credentials to sign an HTTPS request to the router's Lambda function
 URL with AWS Signature Version 4 (SigV4). The router checks the
 IAM-verified role's grant for the target. The bridge sends the result back
 to the client on stdout. The Lambda URL accepts the bridge's signed
-`POST /tools/<name>` requests. A team that wants engineers to register
-one remote MCP URL would need to provide a Streamable HTTP endpoint.
-[Bridge implementation](internal/pilot/client.go) ·
-[MCP Streamable HTTP specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+`POST /tools/<name>` requests. [Bridge implementation](internal/pilot/client.go)
 
 Lambda runs the router and executor. In the pilot, EC2 hosted just the
 disposable database and its synthetic data. For each deployment,
@@ -89,6 +86,27 @@ CloudTrail traced the fixture's credential write and the executor's reads
 to the intended secret through the private endpoint.
 [Expanded AWS results](validation/2026-11-29-expanded-aws-pilot.md) ·
 [Pilot runbook](pilot/README.md#three-engine-live-pilot)
+
+## Planned shared Streamable HTTP endpoint
+
+A team could give engineers one HTTPS `/mcp` URL to add to Claude Code.
+They would sign in through the team's identity provider and use their own
+grants. The platform team could roll out a new version once, without
+distributing a bridge or configuring an AWS profile on each workstation.
+An approved hosted AI client could use the same endpoint if its network can
+reach it. A short read can return a single JSON response.
+[Shared endpoint milestone](https://github.com/lilabrooks/my-local-platform/milestone/8) ·
+[MCP Streamable HTTP specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+
+The first test uses a real HTTP MCP client and a small local fixture. An
+authorized engineer must get a known count. A second engineer without that
+grant, and the first engineer after revocation, must receive a denial before
+the executor runs. The endpoint would reuse the read-only tools and native
+database grants. A separate hosting decision covers the ingress
+and compute for the selected environment. Verifying that deployment on AWS
+requires its own approval and teardown window.
+[Implement and test the endpoint (#231)](https://github.com/lilabrooks/my-local-platform/issues/231) ·
+[Choose and qualify an AWS host (#232)](https://github.com/lilabrooks/my-local-platform/issues/232)
 
 ## Hardening and security checks
 
@@ -135,6 +153,32 @@ to the intended secret through the private endpoint.
   blocks used more database-container CPU. The study used one MCP reader.
   Cold caches, many concurrent readers and CPU sizing need measurements with
   the team's own workload. [Warm workload and results](scale/results/2026-11-29/README.md)
+
+## Why Go for this MCP
+
+The platform already builds `echo`, `sink`, `relay` and `smoke` in Go.
+The MCP has its own Go module and runs through the same CI build, static
+checks and race-enabled tests.
+[Service CI](https://github.com/lilabrooks/my-local-platform/blob/9dafb21ef837d56be5c87a9de501471beed4ce13/.github/workflows/ci.yml#L22-L84) ·
+[Go race detector](https://go.dev/doc/articles/race_detector)
+
+The module pins the MCP SDK and the drivers for all three databases.
+The local server and the Lambda executor share the code that validates
+tool arguments and limits query results.
+[Go dependencies](go.mod) · [Shared read implementation](internal/dbmcp/server.go)
+
+A team can build `mlp-db-mcp` once for each workstation OS and CPU
+architecture. The executable includes the Go runtime, so engineers can
+run it without installing Go. The same toolchain builds the separate
+Linux ARM64 binaries for the Lambda router and executor.
+[Go runtime](https://go.dev/doc/faq#runtime) · [Lambda packaging](pilot/package.sh)
+
+Python could run the bridge in a managed Python environment or bundle its
+interpreter and dependencies into a standalone executable. Rust could also
+produce a native executable. Either choice would add a separate build and
+release process for this service alongside the platform's Go services.
+[Python's standalone packaging options](https://docs.python.org/3/faq/programming.html#how-can-i-create-a-stand-alone-binary-from-a-python-script) ·
+[How Rust builds executables](https://doc.rust-lang.org/book/ch01-02-hello-world.html#compilation-and-execution)
 
 ## What teams qualify
 
