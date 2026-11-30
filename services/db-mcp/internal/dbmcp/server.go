@@ -62,6 +62,7 @@ type auditRecord struct {
 	AuditState       string `json:"audit_state,omitempty"`
 	DBAdmitted       *bool  `json:"db_admitted,omitempty"`
 	Rows             *int   `json:"rows,omitempty"`
+	Truncated        bool   `json:"truncated,omitempty"`
 	Bytes            int    `json:"bytes"`
 	Elapsed          int64  `json:"elapsed_ms"`
 }
@@ -239,6 +240,7 @@ func (app *application) call(parent context.Context, name string, shape *jsonsch
 				count = 1 // A scalar count is one returned result, including zero.
 			}
 			record.Rows = &count
+			record.Truncated, _ = result["truncated"].(bool)
 			record.Outcome = "ok"
 		}
 	}
@@ -253,6 +255,7 @@ func (app *application) call(parent context.Context, name string, shape *jsonsch
 	terminal.AttemptedOutcome = record.Outcome
 	terminal.AuditState = "response_withheld"
 	terminal.Outcome, terminal.Rows, terminal.Bytes = "unavailable", nil, len(unavailable)
+	terminal.Truncated = false
 	if !audit.Record(record, terminal) {
 		return unavailable, nil
 	}

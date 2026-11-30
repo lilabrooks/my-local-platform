@@ -73,13 +73,20 @@ func TestDemoStdio(t *testing.T) {
 		counts := callSQL("SELECT state, COUNT(*) AS total FROM readings WHERE state=? GROUP BY state", []any{"ready"}, true)
 		checkJSON(t, counts["rows"], `[["ready",32]]`)
 		knownObjects = append(knownObjects, counts["request_id"].(string))
-		page := callSQL("SELECT sequence_no FROM readings ORDER BY sequence_no", nil, true)
-		seq := page["rows"].([]any)
-		if len(seq) != RowLimit || page["row_count"] != float64(RowLimit) || page["truncated"] != true {
-			t.Fatal(page)
+		ordered := with(args, document{"sql": "SELECT sequence_no FROM readings ORDER BY sequence_no"})
+		for _, request := range []document{ordered, with(ordered, document{"max_rows": 100})} {
+			page := c.call(t, target.Name, "run_sql", request, true)
+			seq := page["rows"].([]any)
+			if len(seq) != RowLimit || page["row_count"] != float64(RowLimit) || page["truncated"] != true {
+				t.Fatal(page)
+			}
+			checkJSON(t, seq[0], `[1]`)
+			checkJSON(t, seq[len(seq)-1], `[50]`)
 		}
-		checkJSON(t, seq[0], `[1]`)
-		checkJSON(t, seq[len(seq)-1], `[50]`)
+		complete := callSQL("SELECT sequence_no FROM readings ORDER BY sequence_no LIMIT 50", nil, true)
+		if len(complete["rows"].([]any)) != RowLimit || complete["truncated"] != false {
+			t.Fatal("an exact 50-row result should be complete")
+		}
 		numeric := callSQL("SELECT watts, watts FROM readings WHERE sequence_no=?", []any{3}, true)
 		checkJSON(t, numeric["columns"], `["watts","watts"]`)
 		checkJSON(t, numeric["rows"], `[[30,30]]`)
@@ -136,12 +143,15 @@ func TestDemoStdio(t *testing.T) {
 	}
 	const mongoTarget = "demo-mongo"
 	args := document{"target": mongoTarget, "database": "meter_demo", "collection": "readings"}
-	page := c.call(t, mongoTarget, "mongo_find", with(args, document{"projection": document{"sequence_no": 1}, "sort": document{"sequence_no": 1}}), true)
-	seq := page["rows"].([]any)
-	if len(seq) != RowLimit || page["truncated"] != true {
-		t.Fatal(page)
+	ordered := with(args, document{"projection": document{"sequence_no": 1}, "sort": document{"sequence_no": 1}})
+	for _, request := range []document{ordered, with(ordered, document{"limit": 100})} {
+		page := c.call(t, mongoTarget, "mongo_find", request, true)
+		seq := page["rows"].([]any)
+		if len(seq) != RowLimit || page["truncated"] != true {
+			t.Fatal(page)
+		}
+		checkJSON(t, seq[49], `{"sequence_no":50}`)
 	}
-	checkJSON(t, seq[49], `{"sequence_no":50}`)
 	query := document{"filter": document{"sequence_no": 1}, "projection": document{"watts": 1}}
 	checkJSON(t, c.call(t, mongoTarget, "mongo_find", with(args, query), true)["rows"], `[{"watts":10}]`)
 	t.Run("misspelled optional filter", func(t *testing.T) {
@@ -166,8 +176,10 @@ func TestDemoStdio(t *testing.T) {
 	checkJSON(t, zero["count"], "0")
 	knownObjects = append(knownObjects, count["request_id"].(string), zero["request_id"].(string))
 	checkJSON(t, c.call(t, mongoTarget, "mongo_distinct", with(args, document{"field": "state"}), true)["rows"], `[{"value":"charging"},{"value":"ready"}]`)
-	stages := json.RawMessage(`[{"$group":{"_id":"$state","n":{"$sum":1}}},{"$sort":{"_id":1}}]`)
-	checkJSON(t, c.call(t, mongoTarget, "mongo_aggregate", with(args, document{"pipeline": stages}), true)["rows"], `[{"_id":"charging","n":32},{"_id":"ready","n":32}]`)
+	// A pipeline stage can feed all 64 rows into the group, even though a
+	// single response can carry only 50.
+	stages := json.RawMessage(`[{"$limit":64},{"$group":{"_id":"$state","n":{"$sum":1}}},{"$sort":{"_id":1}}]`)
+	checkJSON(t, c.call(t, mongoTarget, "mongo_aggregate", with(args, document{"pipeline": stages, "limit": 100}), true)["rows"], `[{"_id":"charging","n":32},{"_id":"ready","n":32}]`)
 	if p := c.call(t, mongoTarget, "explain_query", with(args, document{"pipeline": []any{}}), true); len(p["operators"].([]any)) == 0 {
 		t.Fatal(p)
 	}

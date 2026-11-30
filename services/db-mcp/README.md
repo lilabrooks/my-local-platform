@@ -132,7 +132,7 @@ and a refused PostgreSQL write in the [Claude Code examples](claude-code-example
 | `whoami`, `list_targets`, `list_databases` | Report the local user label and the configured non-production targets and databases. |
 | `list_tables`, `describe_table` | Discover the objects and fields the operator has exposed in the catalog. |
 | `run_sql` | Select fields from one approved view, filter with comparisons and `AND` or `OR`, count, group, order and limit. Bind values with `?` and a `params` array. |
-| `explain_query` | Return plan operator names for a permitted SQL query or Mongo aggregation. The MySQL fixture's view-only login receives a refusal for its execution plan. |
+| `explain_query` | List distinct plan operator names for the compiled query with its server-added row limit. MongoDB explains aggregation pipelines only and its list can omit stages. MySQL can withhold a view's plan from a view-only reader. |
 | `mongo_find`, `mongo_count`, `mongo_distinct` | Read using approved fields, scalar comparisons, inclusion projections and sort keys. |
 | `mongo_aggregate` | Compose `$match`, `$sort`, `$limit` and `$group` with count accumulators over approved fields. |
 
@@ -187,13 +187,14 @@ Put data suitable for the client into the approved view. Selected scalar
 values can enter the model's context as returned. The application audit on
 stderr records a request ID, the local user label, operation, outcome, elapsed
 time and response bytes. It includes the target and object once resolved
-against the catalog. On a successful call, the row count describes the
-result prepared for the client. A `mongo_count` of zero is one result.
+against the catalog. On success, `rows` counts the results prepared for the
+client. A `mongo_count` of zero is one result. A receipt includes
+`truncated: true` only when the server omitted rows to fit a row or byte limit.
 Query text, parameter values and returned rows stay out of the audit.
 Client transcripts and the database's own logging have their own retention
 settings.
 
-MCP clients can check `isError` on the tool result. It is false on success
+MCP clients can check `isError` on the tool result. It is absent or false on success
 and true for a tool execution failure. The JSON text also carries `ok`, the
 request ID and, on failure, the public outcome code. Transport and JSON-RPC
 errors follow their own protocol paths.
@@ -201,7 +202,7 @@ errors follow their own protocol paths.
 
 | Public code | Observation |
 | --- | --- |
-| `refused` | The application rejected the arguments or the catalog request. |
+| `refused` | The application rejected the arguments or catalog request, or MySQL withheld the plan for an approved view. |
 | `denied` | The configured reader received a recognized native permission denial. |
 | `invalid_query` | The database reported a recognized type, syntax or grouping error. |
 | `busy` | The process refused admission or the database reported a recognized connection quota. The audit's `db_admitted` distinguishes the two for database reads. |
@@ -218,11 +219,29 @@ from a server that received the command. Driver messages can contain query
 values, so the application supplies its own messages. An iteration or decode
 error discards any rows already collected for that read.
 
-The server returns up to 50 whole rows in order. The compact UTF-8 response,
-including metadata, can occupy at most 32 KiB. If the first row is too wide,
-the result has `rows: []` and `truncated: true`. A genuinely empty result
-has `truncated: false`. Select fewer fields to recover a smaller projection.
-Drivers can receive a full native row or batch before the response is sized.
+One response holds up to 50 whole rows and 32 KiB of compact UTF-8 JSON,
+including metadata. The server silently reduces `max_rows` (SQL) and the
+top-level `limit` (MongoDB) above 50 to 50 and refuses values below 1.
+`truncated: true` means the server omitted rows to fit either limit. If the
+first row is too wide, the response has `rows: []` and `truncated: true`.
+Select fewer fields and try again. A genuinely empty result has
+`truncated: false`. Drivers can receive a full native row or batch before
+the server sizes its response.
+
+SQL `LIMIT` and a pipeline's `$limit` affect the query itself. SQL `LIMIT 0`
+returns no rows. A MongoDB `$limit` stage accepts 1 through 1,000,000 and can
+feed later stages, such as `$group`. Neither can raise the response cap.
+For example, if 64 rows match, SQL `LIMIT 50` can return all 50 requested rows
+with `truncated: false`. With `LIMIT 100`, the server returns at most 50 and
+sets `truncated: true` when it leaves out matching rows.
+
+To page through a view, sort by a unique key and filter for values after the
+last row you received. For the fixture, use `WHERE sequence_no > ? ORDER BY
+sequence_no`. For `mongo_find`, use a `$gt` filter and sort on the same field.
+The server supports neither SQL `OFFSET` nor MongoDB skip. Without a unique
+ordering key or filters that split the view into disjoint sets small enough
+to return in full, a client cannot reliably list every row. The approved
+view controls exposure. A client can read beyond 50 rows across calls.
 
 A JSON object such as `{"unavailable_value":"non_scalar"}` marks a withheld
 field. Other reasons are `non_finite`, `invalid_text` and `ambiguous_date`

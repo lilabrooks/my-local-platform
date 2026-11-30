@@ -36,7 +36,8 @@ func TestDemoAuditPipe(t *testing.T) {
 		session, closeServer := connectAuditDemo(t, writer)
 		defer closeServer()
 		query := document{"target": "demo-mysql", "database": "meter_demo", "sql": "SELECT COUNT(*) FROM readings WHERE state=?", "params": []any{"ready"}}
-		withheld := callAuditDemo(t, session, "run_sql", query)
+		capped := with(query, document{"sql": "SELECT state FROM readings WHERE state=?", "max_rows": 1})
+		withheld := callAuditDemo(t, session, "run_sql", capped)
 		if withheld["code"] != "unavailable" {
 			t.Fatal("fixture read returned data while its audit destination was stalled")
 		}
@@ -65,12 +66,12 @@ func TestDemoAuditPipe(t *testing.T) {
 			if rec.Outcome == "unavailable" {
 				break
 			}
-			if rec.Outcome != "ok" || rec.AuditState != "" || rec.Rows == nil || *rec.Rows != 1 {
+			if rec.Outcome != "ok" || rec.AuditState != "" || rec.Rows == nil || *rec.Rows != 1 || !rec.Truncated {
 				t.Fatalf("fixture query did not complete before its response was withheld: %+v", rec)
 			}
 			rec = auditRecord{}
 		}
-		if rec.Outcome != "unavailable" || rec.AttemptedOutcome != "ok" || rec.AuditState != "response_withheld" || rec.Rows != nil {
+		if rec.Outcome != "unavailable" || rec.AttemptedOutcome != "ok" || rec.AuditState != "response_withheld" || rec.Rows != nil || rec.Truncated {
 			t.Fatalf("missing terminal failure record: %+v", rec)
 		}
 		// A reader can observe the correction just before the writer resumes

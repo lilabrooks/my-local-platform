@@ -20,6 +20,7 @@ import (
 type observed struct {
 	Operation, Outcome, Target string
 	Bytes                      int
+	Truncated                  bool
 }
 type stdioClient struct {
 	session *mcp.ClientSession
@@ -81,7 +82,7 @@ func (c *stdioClient) checkResult(t *testing.T, target, tool, outcome string, re
 	if _, seen := c.calls[id]; id == "" || seen {
 		t.Fatal("missing or repeated request ID")
 	}
-	c.calls[id] = observed{Operation: tool, Outcome: outcome, Target: target, Bytes: len(text.Text)}
+	c.calls[id] = observed{Operation: tool, Outcome: outcome, Target: target, Bytes: len(text.Text), Truncated: payload["truncated"] == true}
 	return payload
 }
 func (c *stdioClient) checkAudit(t *testing.T) map[string]auditRecord {
@@ -104,11 +105,14 @@ func (c *stdioClient) checkAudit(t *testing.T) map[string]auditRecord {
 			t.Fatal(err)
 		}
 		for key := range fields {
-			if !slices.Contains([]string{"request_id", "operation", "caller", "outcome", "target", "object", "rows", "bytes", "elapsed_ms", "db_admitted"}, key) {
+			if !slices.Contains([]string{"request_id", "operation", "caller", "outcome", "target", "object", "rows", "truncated", "bytes", "elapsed_ms", "db_admitted"}, key) {
 				t.Errorf("unexpected audit field %s", key)
 			}
 		}
 		call, ok := c.calls[e.ID]
+		if value, present := fields["truncated"]; present != call.Truncated || (present && value != true) {
+			t.Errorf("audit truncation differs from the response for %s", e.ID)
+		}
 		if !ok || seen[e.ID].ID != "" || call.Operation != e.Operation || call.Outcome != e.Outcome ||
 			call.Target != e.Target || call.Bytes != e.Bytes || e.Caller == "" {
 			t.Errorf("uncorrelated record: %+v", e)
