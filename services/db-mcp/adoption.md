@@ -12,11 +12,11 @@ identity. The MCP exposes no write, schema-change or administration tools.
 locally for development, demos and testing. Engineers can also use it to query
 an approved private database directly or to sign requests to a deployed AWS pilot.
 
-**Planned for day-to-day team use.** The platform team will deploy the Go
+**Planned for day-to-day team use.** The platform team would deploy the Go
 MCP service once per participating AWS environment and update it centrally.
-Engineers who can reach that environment from Claude Code will need only
-its HTTPS `/mcp` URL and their own team sign-in. They will share the URL,
-and each engineer's grants will determine which targets they can read.
+Engineers who can reach that environment from Claude Code would need only
+its HTTPS `/mcp` URL and their own team sign-in. They would share the URL,
+and each engineer's grants would determine which targets they can read.
 [Shared endpoint plan (#231)](https://github.com/lilabrooks/my-local-platform/issues/231) ·
 [AWS hosting decision (#232)](https://github.com/lilabrooks/my-local-platform/issues/232)
 
@@ -81,12 +81,30 @@ claude mcp add-json --scope local team-data '{
 ```
 
 Ask Claude to use `team-data` to list the targets. Each name returned by
-`list_targets` identifies one catalog entry. With the demo catalog and
-fixtures running, ask “How many readings are ready on `demo-postgres`?”
-Claude can call `list_databases` on that target, then pass `demo-postgres`
-and `meter_demo` to `run_sql`. The executable looks up the host and reader
-in the catalog and queries the approved `public.readings` view on PostgreSQL
-at `127.0.0.1:58432`. Use your team's target and view names for a private trial.
+`list_targets` identifies one catalog entry. Use your team's target and
+view names for a private trial.
+
+To try the same flow on the demo first, start its fixtures from the starter
+or project root and leave them running. Then register a separate server
+whose catalog is the demo's `services/db-mcp/demo.toml`. Its relative
+`password_file` entries point at the passwords the fixtures write under
+`local/tmp/db-mcp`. Use absolute paths in the registration.
+
+```sh
+GOWORK=off go -C services/db-mcp run ./cmd/db-mcp-fixtures -root ../.. up
+claude mcp add-json --scope local team-demo '{
+  "type": "stdio",
+  "command": "/absolute/path/to/project/bin/mlp-db-mcp",
+  "args": ["--catalog", "/absolute/path/to/project/services/db-mcp/demo.toml"]
+}'
+```
+
+Ask “How many readings are ready on `demo-postgres`?” Claude can call
+`list_databases` on that target, then pass `demo-postgres` and `meter_demo`
+to `run_sql`. The executable looks up the host and reader in the catalog and
+queries the approved `public.readings` view on PostgreSQL at
+`127.0.0.1:58432`. When you're done, run `claude mcp remove --scope local
+team-demo`, then the fixture command with `down` and then `verify-down`.
 
 Restart the session after a catalog change. Direct stdio trusts the OS user
 who controls the process and its files. `whoami` reports that local account.
@@ -106,8 +124,23 @@ known count succeeds again. Keep the request IDs.
 [Client query examples](README.md#connect-an-mcp-client) ·
 [Private-target acceptance checks](validation/team-adoption-testing.md#qualify-one-private-target-end-to-end)
 
-Collect the metadata-only audit from stderr. It omits query text, parameters
-and results. Agree on client transcript retention because the client sees
+Collect the metadata-only audit from the server's stderr. It omits query
+text, parameters and results. An MCP client may capture, forward or ignore
+a stdio server's stderr, so register a small wrapper that appends it to a
+private file. Use the wrapper's path as the `command` in the registration.
+A file keeps accepting receipts. An unread pipe fills, and then the server
+withholds results. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#stdio) ·
+[When the audit stops reading](README.md#when-the-audit-destination-stops-reading)
+
+```sh
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+exec /opt/team-tools/bin/mlp-db-mcp --catalog /etc/team-data/staging.toml \
+  2>>"$HOME/team-data-audit.log"
+```
+
+Agree on client transcript retention because the client sees
 the rows. Compare application reads and writes with and without MCP traffic.
 Use the application's latency budget and the database owner's lock-wait
 and connection limits to decide how many readers to admit. [Workload and capacity checks](validation/team-adoption-testing.md#protect-the-shared-application-under-load)
