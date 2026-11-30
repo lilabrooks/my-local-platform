@@ -13,11 +13,11 @@ MCP queries use a separate database login with read permission on the view.
 
 ## How the client talks to the server
 
-An MCP client such as Claude Code starts `mlp-db-mcp` as a child process
-using the command and arguments in its configuration. It writes one JSON-RPC
-message per line to the server's standard input (`stdin`) and reads replies
-from standard output (`stdout`). These local pipes carry the MCP session
-without a listening port.
+In both current stdio modes, an MCP client such as Claude Code starts
+`mlp-db-mcp` as a child process using the command and arguments in its
+configuration. It writes one JSON-RPC message per line to the server's
+standard input (`stdin`) and reads replies from standard output (`stdout`).
+These local pipes carry the MCP session without a listening port.
 The direct server writes its audit and startup diagnostics to a separate
 stream, standard error (`stderr`).
 [Client configuration](README.md#connect-an-mcp-client)
@@ -89,12 +89,17 @@ to the intended secret through the private endpoint.
 
 ## Planned shared Streamable HTTP endpoint
 
-A team could give engineers one HTTPS `/mcp` URL to add to Claude Code.
-They would sign in through the team's identity provider and use their own
-grants. The platform team could roll out a new version once, without
-distributing a bridge or configuring an AWS profile on each workstation.
-An approved hosted AI client could use the same endpoint if its network can
-reach it. A short read can return a single JSON response.
+For shared team use, the platform team would deploy the Go service once per
+participating environment in its AWS account and roll out updates there.
+For example, every engineer with staging access would use the same staging
+endpoint.
+
+From a network that can reach the endpoint, an engineer would need only
+the HTTPS `/mcp` URL and their team sign-in to connect from Claude Code.
+The service would use that engineer's grants to filter target discovery
+and authorize each read. Database credentials would stay with the private
+executor. An approved hosted AI client could use the same endpoint if its
+network can reach it. A short read can return a single JSON response.
 [Shared endpoint milestone](https://github.com/lilabrooks/my-local-platform/milestone/8) ·
 [MCP Streamable HTTP specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
 

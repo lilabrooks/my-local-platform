@@ -1,5 +1,9 @@
 # Adopt the database MCP
 
+**Draft.** The standalone runtime instructions are awaiting a test in a
+fresh Claude Code workspace against all three local databases.
+[Standalone client trial (#233)](https://github.com/lilabrooks/my-local-platform/issues/233)
+
 Start with one engineer and one approved non-production database. Engineers
 can read approved data, inspect metadata and query plans, and check their
 identity. The MCP exposes no write, schema-change or administration tools.

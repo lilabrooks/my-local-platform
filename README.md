@@ -186,7 +186,8 @@ export as SVG with a light background and update the image alongside it.
 
 ## Database MCP
 
-A local client connects to the Go server over standard input and output.
+For demos and private trials, the MCP client starts a local Go executable
+and communicates with it over standard input and output. In the demo,
 PostgreSQL, MySQL and self-hosted MongoDB each expose a `readings` view in
 a separate container bound to loopback. The server uses a reader login for
 each engine. The demo operator seeds the synthetic charging-station data
@@ -206,14 +207,15 @@ and verified teardown. [AWS results](services/db-mcp/validation/2026-11-29-expan
 
 To try the MCP on its own, verify and extract the standalone starter,
 then run `make demo` from its root. [Starter download](services/db-mcp/README.md#download-the-standalone-starter)
-· [Team adoption guide](services/db-mcp/adoption.md)
+· [Team adoption guide (draft)](services/db-mcp/adoption.md)
 · [Client setup](services/db-mcp/README.md#connect-an-mcp-client)
 · [MCP architecture](services/db-mcp/architecture.md)
 
-The planned team endpoint would use **MCP Streamable HTTP over HTTPS**.
-Engineers could add one URL to their MCP client and sign in with team SSO
-to read their approved views. The team could update the server centrally
-without distributing the Go bridge to each workstation.
+For day-to-day team use, the planned interface is **MCP Streamable HTTP
+over HTTPS**. The platform team would deploy the Go service once per
+participating AWS environment and update it centrally. Engineers who can
+reach the endpoint would need only its `/mcp` URL and their team sign-in to
+read their approved views from an MCP client such as Claude Code.
 [Shared endpoint milestone (#8)](https://github.com/lilabrooks/my-local-platform/milestone/8)
 
 ## Relay
