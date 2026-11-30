@@ -518,10 +518,13 @@ and [#205](https://github.com/lilabrooks/my-local-platform/issues/205).
 
 ## Personal AWS pilot and adoption
 
-**Status, November 28, 2026.** The personal AWS identity check passed at
-`6e4552b`. At `2ce4806`, the signed reader counted 32 ready readings on a
-private EC2-hosted MySQL instance, and the router denied the observer the
-same query. [Personal AWS results](pilot/README.md#private-mysql-result-november-28-2026)
+**Personal AWS results, November 29, 2026.** At `9dafb21`, MySQL, PostgreSQL
+and self-hosted MongoDB each passed in a separate private EC2 deployment.
+The native reader verified the first 64 records. After the fixture owner
+added 131,072, the signed MCP reader counted 131,136 total and 32 ready.
+The observer discovered no targets and its direct query stopped at the router.
+AWS inventory and Terraform state confirmed teardown after every run.
+[Three-engine AWS results](validation/2026-11-29-expanded-aws-pilot.md)
 
 Use `make db-mcp-pilot-test` to rehearse signed MySQL reads locally. Set
 `PILOT_ENGINE=postgres` or `PILOT_ENGINE=mongodb` for PostgreSQL or
@@ -532,9 +535,11 @@ before the executor obtained a credential. A different CA caused the entitled
 reader's connection to fail. The local `--catalog` showcase still uses the
 user label of the machine that launches the process.
 
-The next personal AWS pilot requires fresh live runs on MySQL, PostgreSQL
-and self-hosted MongoDB at one reviewed revision. Verify each deployment's
-reader count, observer denial and teardown before starting the next.
+The standalone 64-record profile passed locally on all three engines. Its
+own signed AWS runs are deferred until an adopter selects that package or
+needs a controlled comparison by dataset size. The November 28 MySQL pilot
+verified 32 ready at its earlier revision.
+[November 28 MySQL result](pilot/README.md#private-mysql-result-november-28-2026) ·
 [Three-engine pilot runbook](pilot/README.md#three-engine-live-pilot) ·
 [Local signed rehearsal results](validation/2026-11-29-signed-pilot-engines.md)
 
@@ -554,11 +559,10 @@ and fields permitted in model prompts. Qualify TLS trust, private DNS,
 credential rotation and MongoDB member discovery and failover against the
 company's own deployment before expanding access.
 
-Record a live result for each engine and hosting configuration before
-claiming that configuration on AWS. RDS and Aurora MySQL, PostgreSQL,
-self-hosted MongoDB, DocumentDB and cross-account trust each still need
-their own AWS validation. Shared-load fairness and quotas still need a test
-with two callers who both have database access.
+The personal results cover one reader, one observer and one standalone EC2
+database per deployment. Test the team's own RDS, Aurora MySQL, DocumentDB,
+replica or cross-account topology before offering it. Shared-load fairness
+and quotas need two callers who both have database access.
 
 ### Aurora MySQL and Amazon DocumentDB
 

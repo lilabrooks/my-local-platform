@@ -93,10 +93,14 @@ in place of `make db-mcp-pilot-test`. [Full-checkout showcase background][servic
 · [Signed rehearsal][pilot]
 
 Choose the access mode explicitly. Direct stdio trusts the operator's catalog
-and labels the local OS user. The signed AWS pilot authenticates two roles and
-routes a single private MySQL target. The reader counted 32 on EC2-hosted
-MySQL. The router denied the observer before contacting the executor. A team
-deploying a shared service supplies approved target routing, private network
+and labels the local OS user. The signed AWS pilot authenticates two roles
+for one private target. MySQL, PostgreSQL and self-hosted MongoDB each
+passed in a separate EC2 deployment at `9dafb21`. The native reader checked
+64 initial records. After the owner added 131,072, the signed reader
+counted 131,136 total and 32 ready. The router denied the observer before
+contacting the executor. [Expanded AWS results][expanded-aws]
+
+A team deploying a shared service supplies approved target routing, private network
 paths, authoritative engineer identity and grants. Upstream recognizes one
 reader role for one target and applies admission limits per process.
 Before testing two people with different grants, selective revocation or
@@ -229,6 +233,12 @@ warm scans. Teams supply evidence for their own storage and concurrency.
 [Recorded plans and raw slots][largerecord] · [PR #219][large] · [Earlier
 burst and retry baseline][baseline]
 
+The expanded AWS pilot timed a station count and a point lookup twice
+after native verification. Its CPU-credit and disk samples span bootstrap
+and the signed checks. Use your team's application traffic, cache state
+and concurrent readers to decide on database CPU or a connection limit.
+[AWS timing and sampling windows][expanded-aws]
+
 The export includes the [larger warm workload](../scale/results/2026-11-29/README.md)
 and the [64-row application-impact study](2026-11-29-application-impact.md).
 The upstream links identify the commits that added those measurements.
@@ -353,6 +363,7 @@ limits and carry forward dated results for unchanged paths.
 
 [service]: ../README.md#run-the-showcase
 [pilot]: ../pilot/README.md
+[expanded-aws]: 2026-11-29-expanded-aws-pilot.md
 [access]: ../README.md#how-access-works
 [pool]: ../README.md#connection-reuse-and-cancellation
 [views]: ../README.md#view-grants-and-client-sessions

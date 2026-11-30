@@ -105,12 +105,20 @@ ready readings out of 64 and the observer was denied on MySQL, PostgreSQL
 and self-hosted MongoDB.
 [Local signed results](https://github.com/lilabrooks/my-local-platform/blob/3ac4b960c0004fdd76064aae57b6cb8f39472fec/services/db-mcp/validation/2026-11-29-signed-pilot-engines.md)
 
-On November 28, 2026, the personal AWS pilot recorded that read and denial
-on private MySQL on EC2. As of November 29, fresh AWS receipts for all
-three engines on one reviewed commit were pending. Each engine gets its
-own deployment, audit and verified teardown.
-[November 28 MySQL result](pilot/README.md#private-mysql-result-november-28-2026)
-· [Three-engine pilot criteria](pilot/README.md#three-engine-live-pilot)
+On November 29, 2026, the signed reader and observer ran against MySQL,
+PostgreSQL and self-hosted MongoDB on EC2 at `9dafb21`, one target per
+deployment. On each, a native reader verified 64 initial records. After the
+fixture owner added 131,072, the MCP counted 131,136 total and 32 ready.
+The observer saw no targets and its query stopped at the router. All three
+deployments were removed. If you will deploy the standalone 64-record
+package on AWS, verify its signed total there. Its existing signed evidence
+is local. [Expanded AWS results](validation/2026-11-29-expanded-aws-pilot.md)
+
+For your trial, have the dataset owner supply a known total and a filtered
+count for the team's staging view. Check both through the signed client,
+then use the observer to request that same target by name. Match each
+allowed read across router and executor logs. Check that the observer's
+denial appears only at the router.
 
 To extend that single-target pilot into a shared service, your team supplies
 the following in its own environment.
@@ -122,6 +130,11 @@ the following in its own environment.
 - Test two engineers with different grants. Revoke one and verify the
   other's access still works. Assign owners for monitoring, revocation
   and rollback. Retain the previous tested artifact and catalog.
+- Before setting concurrency or buying more CPU, compare the application's
+  reads and writes with and without representative MCP traffic. The pilot
+  used one authorized reader and its native checks ran before the timed
+  signed reads. Qualify cold starts separately if recovery has a latency target.
+  [Staging workload and capacity checks](validation/team-adoption-testing.md#protect-the-shared-application-under-load)
 - Qualify each AWS engine and topology on the team's own endpoint before
   enabling it. Aurora MySQL and DocumentDB each need separate compatibility
   evidence. The catalog currently accepts non-production

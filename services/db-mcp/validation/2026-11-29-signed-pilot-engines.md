@@ -70,9 +70,10 @@ of an unknown engine. [Signed checks](../internal/pilot/packaged_test.go) ·
 
 ## Before a personal AWS run
 
-The earlier private MySQL deployment is the historical baseline. The new
-pilot requires fresh live results on MySQL, PostgreSQL and self-hosted
-MongoDB at the same reviewed commit. All three AWS runs are pending.
+The November 28 private MySQL deployment was the live baseline when these
+local tests ran. Later on November 29, the expanded fixtures passed on all
+three private EC2 engines at `9dafb21`. The separate signed 64-record AWS
+runs at that commit were deferred. [Expanded AWS results](2026-11-29-expanded-aws-pilot.md)
 The local rehearsal exercised the handlers in a test process.
 AWS must establish IAM enforcement, Lambda invocation and capacity, the
 private network route, Secrets Manager access, CloudWatch delivery and
