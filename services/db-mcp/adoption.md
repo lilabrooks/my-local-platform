@@ -25,10 +25,11 @@ in `bin/`.
 
 ## 2. Choose the runtime and prepare one private target
 
-Run the MCP client on a trusted workstation or managed host with private
-database access. It needs the binary, the catalog, a protected reader
-password file and any private CA certificate. The client starts
-`mlp-db-mcp` as a child process and communicates over stdin and stdout.
+For a direct `--catalog` trial, run the MCP client on a trusted workstation
+or managed host with private database access. It needs the binary, the
+catalog, a protected reader password file and any private CA certificate.
+The client starts `mlp-db-mcp` as a child process and communicates over
+stdin and stdout.
 Go is a build dependency and Docker runs the demo fixtures. To rebuild for
 the client host's OS and architecture, use a matching build host and run
 these commands from either project root.
@@ -100,7 +101,15 @@ exception created exclusively for the trial.
 
 The signed pilot runs a stdio bridge on the client, an IAM-authenticated
 Lambda router and a private executor. Each deployment selects one database
-using `PILOT_ENGINE`. In the signed local rehearsal, the reader counted 32
+using `PILOT_ENGINE`. Install the `mlp-db-mcp` executable wherever the MCP
+client runs. A platform team can build it once per OS and CPU architecture
+and distribute it on managed laptops or in a development image. Configure
+the client to launch it with `--aws-url` and the router URL. Engineers use
+their own AWS sign-in and permitted role. The executor retrieves the database
+password from Secrets Manager. Go is used to build the executable and
+Docker to run the local demo. [How stdio and the signed bridge work](architecture.md#follow-the-signed-aws-pilot)
+
+In the signed local rehearsal, the reader counted 32
 ready readings out of 64 and the observer was denied on MySQL, PostgreSQL
 and self-hosted MongoDB.
 [Local signed results](https://github.com/lilabrooks/my-local-platform/blob/3ac4b960c0004fdd76064aae57b6cb8f39472fec/services/db-mcp/validation/2026-11-29-signed-pilot-engines.md)
