@@ -7,38 +7,65 @@ owner publishes a view containing the rows and fields they choose to share.
 The operator uses owner credentials to set up the demo and manage grants.
 MCP queries use a separate database login with read permission on the view.
 
-[![The local MCP reads approved database views. In the AWS pilot, a Lambda router checks the caller's IAM role before a private executor reads the selected database on EC2 over TLS.](docs/architecture.svg)](docs/architecture.svg)
+[![The client sends tool calls to the local MCP server on stdin and receives replies on stdout. In the AWS pilot, a local bridge signs HTTPS requests to a Lambda router. A private executor reads the approved view over TLS.](docs/architecture.svg)](docs/architecture.svg)
 
 [Editable draw.io diagram](docs/architecture.drawio)
+
+## How the client talks to the server
+
+An MCP client such as Claude Code starts `mlp-db-mcp` as a child process
+using the command and arguments in its configuration. It writes one JSON-RPC
+message per line to the server's standard input (`stdin`) and reads replies
+from standard output (`stdout`). These local pipes carry the MCP session
+without a listening port.
+The direct server writes its audit and startup diagnostics to a separate
+stream, standard error (`stderr`).
+[Client configuration](README.md#connect-an-mcp-client)
+
+The client first discovers the server's capabilities. Depending on the
+protocol version, it uses `server/discover` or the `initialize` handshake.
+It can then ask `tools/list` for the available tool names and their input
+schemas. The client interprets the engineer's question, chooses a tool and
+sends its name and arguments in `tools/call`. For example, calling
+`list_targets` shows the targets visible to that caller.
+[Tool definitions](internal/dbmcp/tools.json) · [Stdio session tests](internal/dbmcp/stdio_test.go)
 
 ## Follow a local read
 
 Suppose an engineer asks how many charging-station readings are ready.
 
-1. The client starts `mlp-db-mcp --catalog` with the path to the operator's
-   catalog and talks to it over standard input and output (stdio). The
-   catalog maps a target name to a database, a reader login and password
-   file, and the views and fields the client can see. `whoami` reports the
-   local OS account running the process. [Demo catalog](demo.toml)
+1. In direct mode, `--catalog` points to the operator's file mapping each
+   target to a database, a reader login and password file, and approved
+   views and fields. All clients running with that catalog get the same
+   target list. `whoami` labels the session with the local OS account
+   running the process. [Demo catalog](demo.toml)
 2. For PostgreSQL or MySQL, the client calls `run_sql` on the `readings`
    view. The server checks the target, database, view and fields, then builds
    a parameterized `SELECT` and binds `ready` as the value for `state`. The
    SQL reader has `SELECT` on the view and runs the query in a read-only
    transaction. On MongoDB, `mongo_count` builds an aggregation over the
    approved view. Its native reader role grants only `find` on that view.
-3. Each demo database returns **32 ready readings out of 64**. If the client
-   asks for the underlying `meter_events` data, the catalog check returns
-   `refused` before the database query. In a test that deliberately added
-   a protected base object to the catalog, the native reader still got
-   `denied`. [Tool examples](README.md#connect-an-mcp-client) ·
+3. Each demo database returns **32 ready readings out of 64**. The server
+   sends the result as JSON inside an MCP text response on stdout. The AI
+   client can use it in its answer and should treat returned database
+   values as untrusted data. A request for the underlying `meter_events`
+   data comes back on the same pipe with the tool error flag and `refused`.
+   In a test that deliberately added a protected base object to the catalog,
+   the native reader still got `denied`. [Tool examples](README.md#connect-an-mcp-client) ·
    [View and grant tests](README.md#view-grants-and-client-sessions)
 
 ## Follow the signed AWS pilot
 
-With `--aws-url`, the client still speaks stdio to the local program. The
-program signs an HTTPS request to a Lambda function URL. AWS IAM
-authenticates the request. The router uses the verified role identity to
-decide whether that caller can use the requested target.
+With `--aws-url`, the local program acts as a bridge. Tool discovery still
+happens over stdio. For a tool call, the bridge uses the engineer's local
+AWS credentials to sign an HTTPS request to the router's Lambda function
+URL with AWS Signature Version 4 (SigV4). The router checks the
+IAM-verified role's grant for the target. The bridge sends the result back
+to the client on stdout. The Lambda URL accepts the bridge's signed
+`POST /tools/<name>` requests. A team that wants engineers to register
+one remote MCP URL would need to provide a Streamable HTTP endpoint.
+[Bridge implementation](internal/pilot/client.go) ·
+[MCP Streamable HTTP specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
 
 Each deployment runs one database on private EC2. `PILOT_ENGINE` selects
 MySQL (`mysql`), PostgreSQL (`postgres`) or self-hosted MongoDB (`mongodb`).
@@ -49,13 +76,15 @@ ready readings out of 64 on each engine. The router denied the observer on
 all three.
 [Local signed results](https://github.com/lilabrooks/my-local-platform/blob/3ac4b960c0004fdd76064aae57b6cb8f39472fec/services/db-mcp/validation/2026-11-29-signed-pilot-engines.md)
 
-On November 28, 2026, the reader counted 32 on `pilot-mysql` in the personal
-AWS account. The observer saw an empty target list and received `denied` when it
-named that target. CloudWatch linked the allowed query across both functions
-by request ID. On November 29, fresh AWS receipts from one reviewed commit
-were still pending for all three engines, including MySQL.
-[November 28 MySQL result](pilot/README.md#private-mysql-result-november-28-2026)
-· [Three-engine pilot criteria](pilot/README.md#three-engine-live-pilot)
+On November 29, 2026, all three expanded EC2 fixtures passed on `9dafb21`.
+On each, the native reader checked 64 starting records. After the owner
+loaded the rest, the signed reader counted 131,136 total and 32 ready.
+The observer discovered no targets and got `denied` when it named the target.
+CloudWatch recorded 12 router requests and seven matching executor reads.
+CloudTrail traced the fixture's credential write and the executor's reads
+to the intended secret through the private endpoint.
+[Expanded AWS results](validation/2026-11-29-expanded-aws-pilot.md) ·
+[Pilot runbook](pilot/README.md#three-engine-live-pilot)
 
 ## Hardening and security checks
 
