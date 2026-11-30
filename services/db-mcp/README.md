@@ -124,7 +124,8 @@ the `mcpServers` configuration accepted by Claude Code.
 
 Ask the client to list its database targets, then count readings whose state is
 `ready` on each engine. Each should return 32. Several readings can come
-from the same station.
+from the same station. Follow a MongoDB aggregation, a two-page MySQL read
+and a refused PostgreSQL write in the [Claude Code examples](claude-code-examples.md).
 
 | Tool | Supported operation |
 |---|---|
