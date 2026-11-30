@@ -1,32 +1,34 @@
 # Personal AWS database MCP pilot
 
-**Status, November 29, 2026.** All three signed rehearsals passed locally.
-On November 28, the personal AWS identity test passed at `6e4552b`, and the
-private MySQL reader counted 32 at `2ce4806`. The router denied the observer
-and cleanup was verified. That result is the historical MySQL baseline.
-[Private MySQL run](#private-mysql-result-november-28-2026) · [Six local package receipts](../validation/2026-11-29-pilot-dataset-profiles.md)
+**Status, November 29, 2026 (Toronto).** The expanded private EC2 deployment
+passed on each engine at `9dafb21`. Each signed reader counted 131,136
+total and 32 ready. Each observer was denied and each teardown was verified.
+The standalone signed 64-only deployments are deferred. The November 28
+MySQL run established the earlier count of 32 ready.
+[Expanded AWS results](../validation/2026-11-29-expanded-aws-pilot.md) ·
+[November 28 MySQL run](#private-mysql-result-november-28-2026)
 
 ## Three-engine live pilot
 
-Test **MySQL, PostgreSQL and self-hosted MongoDB** in the personal AWS
-account on the same reviewed commit. Run one private deployment at a time,
-starting with a fresh MySQL run. Use the staging and hourly approvals below
-for each engine. Confirm teardown before staging the next one.
+The original plan called for canonical and expanded deployments of **MySQL,
+PostgreSQL and self-hosted MongoDB** on one reviewed commit. The three
+expanded runs completed the personal read-only pilot. Revisit the canonical
+AWS runs if an adopter selects that package or a decision needs a controlled
+size comparison. Obtain staging and hourly approval for any new run.
 
-| Engine | Reader target | Private port | Required signed result | Live receipt for this candidate |
-|---|---|---:|---|---|
-| MySQL | `pilot-mysql` | 3306 | `run_sql` counts 64 total and 32 ready | Pending |
-| PostgreSQL | `pilot-postgres` | 5432 | `run_sql` counts 64 total and 32 ready | Pending |
-| Self-hosted MongoDB | `pilot-mongodb` | 27017 | `mongo_count` counts 64 total and 32 ready | Pending |
+| Engine | Reader target | Private port | Signed tool | Expanded AWS run | Standalone 64-record AWS run |
+|---|---|---:|---|---|---|
+| MySQL | `pilot-mysql` | 3306 | `run_sql` | Passed | Deferred |
+| PostgreSQL | `pilot-postgres` | 5432 | `run_sql` | Passed | Deferred |
+| Self-hosted MongoDB | `pilot-mongodb` | 27017 | `mongo_count` | Passed | Deferred |
 
-Complete each row with a dated receipt that names the commit and artifact
-hashes. Verify the reader discovers only the listed target and gets the
-profile's counts. The observer must discover zero targets and receive
-`denied` when it names the same target. Match both calls to the router
-audit and every permitted database call to the executor audit. Reconcile empty
-Terraform state with the service-native AWS inventory. Those three receipts
-complete the 64-record stage. The [larger signed AWS run](#larger-signed-aws-run)
-has its own packages, approvals and per-engine receipts.
+If a canonical run is selected, verify signed counts of **64 total and
+32 ready** on the listed target. Require empty observer discovery and
+`denied` on a direct query, correlate seven router and two executor request
+IDs in the hourly stage, then reconcile empty Terraform state with AWS
+inventory. Record the commit, artifact hashes and cleanup. In the expanded
+runs the **native** reader checked 64 before the owner appended data. The
+signed AWS queries ran after the append. [Run criteria](#larger-signed-aws-run)
 
 ## Rehearse one engine locally
 
@@ -74,8 +76,9 @@ owner appends 131,072 records behind the same reader view. A fresh native
 reader and the compiled signed client check 131,136 total, 32 ready, 131,072
 in the added cohort, 8,192 at station `scale-07` and one with sequence 81.
 The observer and the database reader keep their existing grants. The larger
-cohort lives in that run's temporary volume. This local option uses the canonical package. The separate expanded package includes the
-owner loader and is the candidate used for the planned AWS runs.
+cohort lives in that run's temporary volume. This local option uses the
+canonical package. The expanded AWS deployments used a separate package
+that includes the owner loader.
 [Larger local results](../validation/2026-11-29-signed-local-scale.md) ·
 [Larger signed AWS run](#larger-signed-aws-run) ·
 [AWS qualification issue](https://github.com/lilabrooks/my-local-platform/issues/196)
@@ -421,14 +424,17 @@ were still pending. [AWS Budgets updates](https://docs.aws.amazon.com/cost-manag
 
 ## Larger signed AWS run
 
-**Status, November 29, 2026.** A separate live run with 131,072 additional
-readings is planned for each of MySQL, PostgreSQL and self-hosted MongoDB.
-The packager can now select either fixture. Fresh canonical and expanded AWS
-receipts are pending for all three engines. [Local larger-fixture evidence and CI](https://github.com/lilabrooks/my-local-platform/pull/228)
-· [AWS qualification issue](https://github.com/lilabrooks/my-local-platform/issues/196)
+**November 29 result.** All three expanded runs passed. Each used a freshly
+qualified archive, one private database, a signed reader and an observer.
+Their combined price-list estimate was US$0.3155 against a US$0.75 ceiling.
+The final inventory confirmed teardown. Per-run charges were still unsettled.
+[Three-engine AWS receipts](../validation/2026-11-29-expanded-aws-pilot.md) ·
+[Six-package local qualification](../validation/2026-11-29-pilot-dataset-profiles.md) ·
+[Earlier local scale rehearsal (#228)](https://github.com/lilabrooks/my-local-platform/pull/228)
 
-Use two disposable deployments per engine on one reviewed commit. Tear down
-the canonical deployment after signed counts of 64 total and 32 ready. In the expanded
+For a controlled comparison, use two disposable deployments per engine on
+one reviewed commit with matched measurement conditions. Tear down the
+canonical deployment after signed counts of 64 total and 32 ready. In the expanded
 deployment, the private EC2 bootstrap verifies the original 64 natively and
 appends 131,072 records as the fixture owner before publishing readiness.
 The MCP keeps its existing reader grant, secret and private route.
@@ -451,13 +457,10 @@ PILOT_DATASET=expanded bash services/db-mcp/pilot/rehearse.sh "$candidate_dir"
 PILOT_DATASET=expanded PILOT_SEED_FAILURES=1 bash services/db-mcp/pilot/rehearse.sh "$candidate_dir"
 ```
 
-Set a fresh budget and cleanup window for each deployment. For a first
-estimate, three additional one-hour runs at the current configuration
-use the runbook's US$0.06 in-region allowance per engine, about US$0.18
-together before operator download charges, tax or retries. Reprice the
-measured archive sizes, actual instance and disk, endpoint hours and
-   available outbound allowance before approval. Preserve the teardown
-reserve. [Hourly pricing and controls](#hourly-run-and-cost)
+Set a fresh budget and cleanup window for each deployment. Reprice the
+measured archive download, instance, provisioned disk and endpoint hours.
+Use the available outbound allowance or reserve the full transfer price.
+Preserve the teardown reserve. [Hourly pricing and controls](#hourly-run-and-cost)
 
 For each expanded live receipt, compare the native reader with the compiled
 signed client on the same view. Require **131,136 total**, **32 ready**,

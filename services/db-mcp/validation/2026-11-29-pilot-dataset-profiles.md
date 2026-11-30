@@ -6,7 +6,8 @@ fixture the native and signed readers counted **64 total and 32 ready**.
 On the expanded fixture both counted **131,136 total, 32 ready, 131,072
 added, 8,192 at `scale-07`, and one at sequence 81**. Each test used a
 fresh local Linux amd64 database under Docker Engine 29.9.3 on macOS arm64.
-The separate AWS deployments still require their own receipts. [Qualification issue](https://github.com/lilabrooks/my-local-platform/issues/196)
+The three expanded profiles subsequently passed on private EC2 at `9dafb21`.
+The standalone canonical AWS deployments were deferred. [Expanded AWS results](2026-11-29-expanded-aws-pilot.md)
 
 ## Artifacts, grants and recovery
 
@@ -116,8 +117,8 @@ PILOT_SEED_FAILURES=1 bash services/db-mcp/pilot/rehearse.sh "$candidate_dir"
 ```
 
 Repeat with `mysql` and `mongodb`. For the three canonical candidates use
-`PILOT_DATASET=canonical` and the ordinary rehearsal. The first paid stage
-still needs a reviewed revision, fresh package proof, settled budget headroom
-and its own owner approval. AWS startup, identity enforcement, CloudWatch
-delivery, charges and service-native teardown remain pending for all six runs.
+`PILOT_DATASET=canonical` and the ordinary rehearsal. Each new paid run
+needs a qualified candidate, current budget headroom, approval and a
+cleanup window. The expanded run record includes AWS startup, IAM,
+CloudWatch and service-native teardown. Per-run billing remains open.
 [Campaign runbook](../pilot/README.md#larger-signed-aws-run)

@@ -94,6 +94,11 @@ expiry rule and ECR keeps only the last 10 images, so neither grows unbounded.
 The persistent guardrail stack contains the $5 monthly budget. AWS does not
 charge for the budget or its email notifications.
 
+The November 29 database MCP pilot ran three private EC2 databases in
+sequence. The combined estimate was US$0.3155 against a US$0.75 ceiling.
+Teardown was verified for each deployment. The project budget snapshot
+did not itemize the final charges. [Pilot costs and cleanup](../services/db-mcp/validation/2026-11-29-expanded-aws-pilot.md#cost-and-verified-cleanup)
+
 ## The expensive tier — off by default
 
 | Flag | Creates | Approximate monthly cost |

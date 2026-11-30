@@ -84,7 +84,7 @@ with `PILOT_LOCAL_SCALE` unset completed at 21:00:19 UTC. It stopped after
 the two canonical MySQL checks and verified cleanup.
 [TLS checks and credential-file evidence](2026-11-29-pilot-tls-and-fixture-credentials.md)
 
-The personal AWS plan calls for a canonical deployment and a separate expanded
-deployment on each engine. The expanded AWS profile and its live receipts are
-pending. [Larger signed AWS run](../pilot/README.md#larger-signed-aws-run) ·
+The later expanded AWS deployments passed on all three engines at `9dafb21`.
+Their signed reads followed the native 64-record check and the owner append.
+The standalone canonical AWS runs were deferred. [Expanded AWS results](2026-11-29-expanded-aws-pilot.md) ·
 [AWS qualification issue #196](https://github.com/lilabrooks/my-local-platform/issues/196)

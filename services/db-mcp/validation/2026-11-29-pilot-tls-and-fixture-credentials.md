@@ -71,15 +71,17 @@ The receipt used the engine from the Terraform input assigned to that map.
 For the hourly stage, a separate mocked plan still had a computed secret
 ARN and EC2 bootstrap. The checker rejected an unstaged S3 object. It
 accepted the same projection after supplying a simulated prior object
-version and a no-change object action. AWS hourly behavior remains a live
-acceptance step. Run the committed offline regressions from the upstream checkout.
+version and a no-change object action. The later [three-engine AWS pilot](2026-11-29-expanded-aws-pilot.md)
+exercised the hourly deployment with staged objects. Run the offline
+regressions from the upstream checkout.
 
 ```sh
 python3 -m unittest discover -s scripts/tests -p test_db_mcp_pilot_plan.py
 make terraform-check TERRAFORM_STACKS=infra/terraform/envs/db-mcp-pilot
 ```
 
-The signed router and executor ran locally with fixture credentials. AWS IAM,
-Lambda, Secrets Manager, VPC networking and CloudWatch still require live
-validation on this revision.
-[Initial three-engine rehearsal](2026-11-29-signed-pilot-engines.md)
+This revision exercised the signed router and executor locally with fixture
+credentials. A later revision, `9dafb21`, exercised IAM, Lambda, Secrets
+Manager, VPC networking and CloudWatch on all three expanded EC2 fixtures.
+[Initial three-engine rehearsal](2026-11-29-signed-pilot-engines.md) ·
+[Expanded AWS results](2026-11-29-expanded-aws-pilot.md)

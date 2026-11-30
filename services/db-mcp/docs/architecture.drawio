@@ -107,9 +107,14 @@
         <mxCell id="targets" value="" style="ellipse;html=0;fillColor=#24665E;strokeColor=#24665E;" vertex="1" parent="local">
           <mxGeometry as="geometry" x="604" y="164.5" width="7" height="7" />
         </mxCell>
-        <mxCell id="stdio" value="stdio" style="edgeStyle=none;orthogonalLoop=1;rounded=1;html=0;exitPerimeter=0;entryPerimeter=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#24665E;strokeWidth=2;startArrow=none;endArrow=block;endFill=1;endSize=6;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#24665E;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" parent="local" source="client" target="server">
+        <mxCell id="stdin" value="stdin" style="edgeStyle=none;orthogonalLoop=1;rounded=1;html=0;exitPerimeter=0;entryPerimeter=0;exitX=1;exitY=0.34;entryX=0;entryY=0.40;strokeColor=#24665E;strokeWidth=2;startArrow=none;endArrow=block;endFill=1;endSize=6;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#24665E;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" parent="local" source="client" target="server">
           <mxGeometry as="geometry" relative="1">
             <mxPoint as="offset" x="0" y="-14" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="stdout" value="stdout" style="edgeStyle=none;orthogonalLoop=1;rounded=1;html=0;exitPerimeter=0;entryPerimeter=0;exitX=0;exitY=0.60;entryX=1;entryY=0.66;strokeColor=#24665E;strokeWidth=2;startArrow=none;endArrow=block;endFill=1;endSize=6;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#24665E;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" parent="local" source="server" target="client">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-12" />
           </mxGeometry>
         </mxCell>
         <mxCell id="catalog-load" value="" style="edgeStyle=none;orthogonalLoop=1;rounded=1;html=0;exitPerimeter=0;entryPerimeter=0;exitX=1;exitY=0.5;entryX=0;entryY=0.8;strokeColor=#846021;strokeWidth=2;startArrow=none;endArrow=block;endFill=1;endSize=6;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#846021;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" parent="local" source="operator" target="server">
@@ -149,7 +154,7 @@
         <mxCell id="pilot-heading" value="Personal AWS pilot" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontStyle=1;fontColor=#365479;" vertex="1" parent="pilot" connectable="0">
           <mxGeometry as="geometry" x="22" y="12" width="360" height="38" />
         </mxCell>
-        <mxCell id="pilot-context" value="Live validation covered private MySQL on EC2" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=right;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#365479;" vertex="1" parent="pilot" connectable="0">
+        <mxCell id="pilot-context" value="Three engines tested separately on private EC2" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=right;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#365479;" vertex="1" parent="pilot" connectable="0">
           <mxGeometry as="geometry" x="402" y="15" width="478" height="34" />
         </mxCell>
         <mxCell id="vpc" value="" style="rounded=1;absoluteArcSize=1;arcSize=14;html=0;whiteSpace=wrap;container=1;collapsible=0;recursiveResize=0;fillColor=#E8EFF5;strokeColor=#8299B1;strokeWidth=1.3;dashed=1;dashPattern=6 4;" vertex="1" parent="pilot">
@@ -230,9 +235,9 @@
         <mxCell id="secret-detail-1" value="Reader password" style="text;html=0;whiteSpace=nowrap;fillColor=none;strokeColor=none;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#344B58;" vertex="1" parent="secret" connectable="0">
           <mxGeometry as="geometry" x="14" y="36" width="205" height="19" />
         </mxCell>
-        <mxCell id="signed-request" value="SigV4" style="edgeStyle=none;orthogonalLoop=1;rounded=1;html=0;exitPerimeter=0;entryPerimeter=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#365479;strokeWidth=2;startArrow=none;endArrow=block;endFill=1;endSize=6;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#365479;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" parent="pilot" source="bridge" target="router">
+        <mxCell id="signed-request" value="HTTPS&#10;SigV4" style="edgeStyle=none;orthogonalLoop=1;rounded=1;html=0;exitPerimeter=0;entryPerimeter=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#365479;strokeWidth=2;startArrow=none;endArrow=block;endFill=1;endSize=6;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#365479;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" parent="pilot" source="bridge" target="router">
           <mxGeometry as="geometry" relative="1">
-            <mxPoint as="offset" x="0" y="-14" />
+            <mxPoint as="offset" x="0" y="-22" />
           </mxGeometry>
         </mxCell>
         <mxCell id="invoke" value="Invoke" style="edgeStyle=none;orthogonalLoop=1;rounded=1;html=0;exitPerimeter=0;entryPerimeter=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#365479;strokeWidth=2;startArrow=none;endArrow=block;endFill=1;endSize=6;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#365479;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" parent="pilot" source="router" target="executor">

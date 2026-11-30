@@ -142,7 +142,7 @@ Full detail, including which profile costs what, is in the local runbook under
 | Streaming | Apache Kafka in KRaft mode | MSK Serverless with IAM for the live relay proof |
 | Messaging | RabbitMQ | Amazon MQ is outside the current Terraform scope |
 | Platform database | Postgres 19 | RDS for PostgreSQL, opt-in |
-| Database MCP | Dedicated PostgreSQL, MySQL and MongoDB fixtures | [Private MySQL on EC2 pilot](services/db-mcp/pilot/README.md#private-mysql-result-november-28-2026) |
+| Database MCP | Dedicated PostgreSQL, MySQL and MongoDB fixtures | [Signed reads on three private EC2 databases](services/db-mcp/validation/2026-11-29-expanded-aws-pilot.md) |
 | Kubernetes | dedicated `mlp` minikube profile | EKS, opt-in |
 | Deployment | ArgoCD app-of-apps | the same project boundaries with ECR image digests |
 | Telemetry | OpenTelemetry Collector, Prometheus, Tempo, Grafana, and optional Datadog export | OpenTelemetry Collector, Prometheus, Tempo, and Grafana |
@@ -198,11 +198,22 @@ that each database denies writes and reads of the underlying records.
 Run `make db-mcp-down` to remove the fixture containers, volumes and
 generated logins.
 
+In the personal AWS pilot, the signed reader counted 131,136 synthetic
+readings on each engine. An observer could discover no targets and was
+denied when it queried a known one. Each database had its own deployment
+and verified teardown. [AWS results](services/db-mcp/validation/2026-11-29-expanded-aws-pilot.md)
+
 To try the MCP on its own, verify and extract the standalone starter,
 then run `make demo` from its root. [Starter download](services/db-mcp/README.md#download-the-standalone-starter)
 · [Team adoption guide](services/db-mcp/adoption.md)
 · [Client setup](services/db-mcp/README.md#connect-an-mcp-client)
 · [MCP architecture](services/db-mcp/architecture.md)
+
+The planned team endpoint would use **MCP Streamable HTTP over HTTPS**.
+Engineers could add one URL to their MCP client and sign in with team SSO
+to read their approved views. The team could update the server centrally
+without distributing the Go bridge to each workstation.
+[Shared endpoint milestone (#8)](https://github.com/lilabrooks/my-local-platform/milestone/8)
 
 ## Relay
 
