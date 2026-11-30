@@ -255,7 +255,8 @@ a replica set defaults to secondary reads. Set `read_preference` to
 `primary` or `secondaryPreferred` only when that placement is intended.
 The standard demo uses a standalone MongoDB server. A separate local test
 identified the serving secondary before and after maintenance and measured
-when a committed marker reached the reader. [Replica results and commands](validation/2026-11-29-mongodb-replica-reads.md)
+when a committed marker reached the reader. `make db-mcp-test` compiles
+that test, and only `replica/run.sh` runs it. [Replica results and commands](validation/2026-11-29-mongodb-replica-reads.md)
 
 ### Connection reuse and cancellation
 
