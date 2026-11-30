@@ -15,6 +15,8 @@ compose=(docker compose --project-name "$project" -f "$here/compose.yml")
 cleanup() {
   local rc=$? filter="label=com.docker.compose.project=$project" inventory clean=true
   trap - EXIT
+  # A second interrupt would otherwise end teardown before the inventory check.
+  trap '' INT TERM
   set +e
   "${compose[@]}" down --volumes --remove-orphans || clean=false
   for list in 'container ls -aq' 'network ls -q' 'volume ls -q'; do

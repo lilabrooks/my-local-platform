@@ -4,7 +4,8 @@ On November 29, 2026 (Toronto), the first ordinary MCP read after a
 journaled write saw the unique marker on the secondary. Its reply reached
 the client **1.754 ms after the writer acknowledged the insert**. When the
 only secondary entered maintenance, the same MCP process returned
-`unavailable`. Its first read after maintenance returned the marker.
+`unavailable`. Its first read after maintenance returned the marker, which
+had been written before maintenance began.
 
 ## Topology and member attribution
 
@@ -65,6 +66,9 @@ The recovery clock started when the owner received the reply to
 and succeeded on the secondary. There was no intervening readiness
 poll or client restart. The owner then confirmed the member was back
 in `SECONDARY`. Durations in the table are rounded to microseconds.
+Nothing was written during maintenance, so this probe shows the secondary
+serving reads again. It doesn't measure how fast a returning secondary
+catches up on writes it missed.
 
 ## Reproduce and clean up
 
@@ -84,8 +88,9 @@ inventories by project label. The run passed with **four matched MCP audit
 records and zero fixture containers, networks or volumes remaining**.
 
 This result covers one local strict-secondary topology and a secondary
-maintenance interval. SQL replicas, MongoDB elections, network partitions
-and AWS-hosted targets need their own measurements before a team promises
+maintenance interval. SQL replicas, MongoDB elections, network partitions,
+catch-up after missed writes and AWS-hosted targets need their own
+measurements before a team promises
 read freshness or recovery time. [AWS qualification (#196)][hosting]
 
 [compose]: ../../../local/docker-compose.db-mcp.yml

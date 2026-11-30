@@ -70,13 +70,31 @@ func memberState(t *testing.T, admin *mongo.Database, address string, want int) 
 	}
 }
 
+type memberLog struct {
+	TotalLinesWritten int `bson:"totalLinesWritten"`
+	Log               []string
+}
+
+func readMemberLog(t *testing.T, admin *mongo.Database) memberLog {
+	t.Helper()
+	var result memberLog
+	memberCommand(t, admin, stage("getLog", "global"), &result)
+	return result
+}
+
 // mongoCommand puts the MCP request ID in the aggregate command's comment.
 // Each getLog connection is fixed to one member. Only the aggregate issued
 // by the production process can provide the matching request ID.
-func memberReads(t *testing.T, admin *mongo.Database) map[string]int {
+func memberReads(t *testing.T, admin *mongo.Database, address string, since int) map[string]int {
 	t.Helper()
-	var result struct{ Log []string }
-	memberCommand(t, admin, stage("getLog", "global"), &result)
+	result := readMemberLog(t, admin)
+	// getLog keeps only recent events. A zero count proves nothing unless every
+	// line written since the first probe is still in the window.
+	written := result.TotalLinesWritten - since
+	if written < 0 || written > len(result.Log) {
+		t.Fatalf("%s: getLog window holds %d lines but %d were written since the first probe", address, len(result.Log), written)
+	}
+	t.Logf("%s: %d log lines since the first probe, all within the %d-line window (total %d)", address, written, len(result.Log), result.TotalLinesWritten)
 	counts := map[string]int{}
 	for _, line := range result.Log {
 		var record struct {
@@ -181,6 +199,7 @@ func TestMongoReplicaFreshness(t *testing.T) {
 		probes = append(probes, p)
 		return p
 	}
+	primaryLogStart, secondaryLogStart := readMemberLog(t, primary).TotalLinesWritten, readMemberLog(t, secondary).TotalLinesWritten
 	if p := probe("before-write", time.Now()); p.outcome != "ok" || p.present {
 		t.Fatal("expected a successful pre-write miss")
 	}
@@ -234,7 +253,8 @@ func TestMongoReplicaFreshness(t *testing.T) {
 		time.Sleep(25 * time.Millisecond)
 	}
 	memberState(t, secondary, replicaSecondary, 2)
-	primaryIDs, secondaryIDs := memberReads(t, primary), memberReads(t, secondary)
+	primaryIDs := memberReads(t, primary, replicaPrimary, primaryLogStart)
+	secondaryIDs := memberReads(t, secondary, replicaSecondary, secondaryLogStart)
 	for _, p := range probes {
 		onPrimary, onSecondary := primaryIDs[p.id], secondaryIDs[p.id]
 		t.Logf("%s id=%s outcome=%s marker=%t start=%s end=%s call=%s primary=%d secondary=%d",
