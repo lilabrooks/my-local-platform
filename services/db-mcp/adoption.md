@@ -4,6 +4,18 @@ Start with one engineer and one approved non-production database. Engineers
 can read approved data, inspect metadata and query plans, and check their
 identity. The MCP exposes no write, schema-change or administration tools.
 
+**Available today.** Claude Code runs the Go executable (`mlp-db-mcp`)
+locally for development, demos and testing. Engineers can also use it to query
+an approved private database directly or to sign requests to a deployed AWS pilot.
+
+**Planned for day-to-day team use.** The platform team will deploy the Go
+MCP service once per participating AWS environment and update it centrally.
+Engineers who can reach that environment from Claude Code will need only
+its HTTPS `/mcp` URL and their own team sign-in. They will share the URL,
+and each engineer's grants will determine which targets they can read.
+[Shared endpoint plan (#231)](https://github.com/lilabrooks/my-local-platform/issues/231) ·
+[AWS hosting decision (#232)](https://github.com/lilabrooks/my-local-platform/issues/232)
+
 ## 1. Run the demo in your own workspace
 
 Choose one starting point. Both work outside my-local-platform.
