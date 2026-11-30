@@ -1,0 +1,15 @@
+replication:
+  replSetName: freshness
+net:
+  bindIpAll: true
+  tls:
+    mode: requireTLS
+    certificateKeyFile: /run/member/server.pem
+    CAFile: /run/member/ca.pem
+    allowConnectionsWithoutCertificates: true
+security:
+  keyFile: /run/member/keyfile
+operationProfiling:
+  mode: "off"
+  # Capture only this MCP's view reads in each member's diagnostic log.
+  filter: '{ appName: "meter-mcp", "command.aggregate": "readings" }'

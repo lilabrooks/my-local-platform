@@ -1,0 +1,44 @@
+x-member: &member
+  image: ${REPLICA_IMAGE:?use replica/run.sh}
+  entrypoint: ["/bin/sh", "-ec"]
+  command:
+    - |
+      install -d -m 0700 -o mongodb -g mongodb /run/member
+      install -m 0400 -o mongodb -g mongodb /fixture/keyfile /run/member/keyfile
+      install -m 0400 -o mongodb -g mongodb /fixture/server.pem /run/member/server.pem
+      install -m 0444 /fixture/ca.pem /run/member/ca.pem
+      exec docker-entrypoint.sh mongod --config /replica/mongod.yml --port "$$MEMBER_PORT"
+  tmpfs:
+    - /data/configdb
+  volumes:
+    - &private "${REPLICA_PRIVATE:?use replica/run.sh}:/fixture:ro"
+    - &config "./mongod.yml:/replica/mongod.yml:ro"
+
+services:
+  primary:
+    <<: *member
+    environment:
+      MEMBER_PORT: "59195"
+    ports:
+      - "127.0.0.1:59195:59195"
+      - "127.0.0.1:59196:59196"
+    volumes:
+      - *private
+      - *config
+      - primary-data:/data/db
+      - ../../../local/bootstrap/db-mcp/mongo/10-meter.js:/replica/seed.js:ro
+      - ./bootstrap.js:/replica/bootstrap.js:ro
+  secondary:
+    <<: *member
+    # Both processes and the host client resolve the advertised localhost ports.
+    network_mode: service:primary
+    environment:
+      MEMBER_PORT: "59196"
+    volumes:
+      - *private
+      - *config
+      - secondary-data:/data/db
+
+volumes:
+  primary-data:
+  secondary-data:
