@@ -4,16 +4,34 @@
 fresh Claude Code workspace against all three local databases.
 [Standalone client trial (#233)](https://github.com/lilabrooks/my-local-platform/issues/233)
 
-Start with one engineer and one approved non-production database. Engineers
-can read approved data, inspect metadata and query plans, and check their
-identity. The MCP exposes no write, schema-change or administration tools.
+## Choose an access path
+
+**Team adoption is opt-in.** Start with a recurring question, the engineer or
+assistant asking it, and the views that caller may read in the selected
+environment. An example from the fixture is counting ready readings while
+keeping maintenance notes private.
+
+| What your team needs | Which path fits |
+|---|---|
+| An engineer or shell-capable assistant can already answer the question through an approved CLI. | Keep that workflow when its credentials enforce the required database and environment grants and its audit meets your needs. Teams with an established AWS access path can keep using `psql`, `mysql` or `mongosh` for queries. You can stop here. |
+| The team already has a service that enforces those rules. An approved client accepts MCP tools but cannot launch the CLI. | Put a thin MCP adapter in front of the existing service. Expose the operations that client needs. Carry the verified caller identity through to the same grants and audit records. A hosted client also needs an approved network route and permission to receive the returned data. |
+| Several clients duplicate PostgreSQL, MySQL and MongoDB query code, or an assistant needs fewer operations than its engineer. | Consider the `db-mcp` reader. Clients can discover approved views and fields and issue bounded reads across engines. In the signed pilot the private executor holds the reader credential. Direct stdio trusts the local user who controls the process and its files. |
+
+The native and signed readers returned the same counts on three private EC2
+fixtures. Each database denied the native reader a base-data read and a write.
+That evidence can help you judge the controls. Your team's workflow determines
+whether another interface is worth supporting.
+[Pilot results](validation/2026-11-29-expanded-aws-pilot.md#identity-access-and-audit)
+
+If you choose the reader, start with one engineer and one approved
+non-production database.
 
 **Available today.** Claude Code runs the Go executable (`mlp-db-mcp`)
 locally for development, demos and testing. Engineers can also use it to query
 an approved private database directly or to sign requests to a deployed AWS pilot.
 
-**Planned for day-to-day team use.** The platform team would deploy the Go
-MCP service once per participating AWS environment and update it centrally.
+**Planned shared endpoint.** A team that selects Streamable HTTP could deploy
+the Go MCP service in each participating AWS environment and update it centrally.
 Engineers who can reach that environment from Claude Code would need only
 its HTTPS `/mcp` URL and their own team sign-in. They would share the URL,
 and each engineer's grants would determine which targets they can read.
