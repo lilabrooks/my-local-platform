@@ -25,7 +25,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const fixtureFrameLimit = 96 * 1024
+const (
+	fixtureFrameLimit = 96 * 1024
+	frameSeparator    = "\n"
+)
 
 // The compiled child enters the same flag, AWS configuration and SDK stdio
 // paths as main. Its HTTP transport services requests entirely in memory.
@@ -128,7 +131,7 @@ func startFrameProcess(t *testing.T, mode string, limit int) *frameProcess {
 
 func (p *frameProcess) send(t *testing.T, frame string) {
 	t.Helper()
-	if _, err := io.WriteString(p.in, frame+"\n"); err != nil {
+	if _, err := io.WriteString(p.in, frame+frameSeparator); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -146,7 +149,10 @@ func callFrame(id, argBytes, frameBytes int) string {
 	args := "{" + strings.Repeat(" ", argBytes-2) + "}"
 	start := fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"whoami","arguments":%s,"_meta":{"fixture/session":"resource-check","fixture/context":"`, id, args)
 	const end = `"}}}`
-	return start + strings.Repeat("m", max(0, frameBytes-len(start)-len(end))) + end
+	// Each tool call follows another message. The SDK counts the preceding
+	// separator toward this call's frame limit.
+	unpaddedBytes := len(frameSeparator) + len(start) + len(end)
+	return start + strings.Repeat("m", max(0, frameBytes-unpaddedBytes)) + end
 }
 
 func (p *frameProcess) tool(t *testing.T, mode string, id, argBytes, frameBytes int) {
@@ -189,7 +195,7 @@ func (p *frameProcess) tool(t *testing.T, mode string, id, argBytes, frameBytes 
 		}
 		p.outcomes[reply.ID] = outcome
 	}
-	t.Logf("mode=%s argument_bytes=%d frame_bytes=%d tool_bytes=%d isError=%t", mode, argBytes, len(frame), len(body), rpc.Result.IsError)
+	t.Logf("mode=%s argument_bytes=%d frame_bytes=%d tool_bytes=%d isError=%t", mode, argBytes, len(frameSeparator)+len(frame), len(body), rpc.Result.IsError)
 }
 
 func (p *frameProcess) finish(t *testing.T, expectedDispatches int, wantDiagnostic string) {
