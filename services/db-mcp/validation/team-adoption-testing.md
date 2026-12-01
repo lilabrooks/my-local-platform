@@ -1,7 +1,12 @@
 # Testing the database MCP in a team environment
 
-**Status · Adoption test plan.** Qualify each combination of client, identity
-path, dataset and database topology you intend to offer. Start with one
+**Status · Adoption test plan.** Use this plan after your team has selected
+the database MCP for a specific workflow. Teams whose approved CLI already
+meets their needs can keep using it.
+[Choose an access path](../adoption.md#choose-an-access-path)
+
+Qualify each combination of client, identity path, dataset and database
+topology you intend to offer. Start with one
 non-production target, the team's own deployment and synthetic data with
 known answers. Add a target or engineer only after the checks for that
 boundary pass.

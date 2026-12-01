@@ -89,9 +89,13 @@ to the intended secret through the private endpoint.
 
 ## Planned shared Streamable HTTP endpoint
 
-For shared team use, the platform team would deploy the Go service once per
-participating environment in its AWS account and roll out updates there.
-For example, every engineer with staging access would use the same staging
+Teams can keep their existing CLI or expose an existing access service
+through a thin MCP adapter. For a team that opts into hosting this Go
+service, the proposed design has one deployment per participating AWS
+environment, with updates owned by the platform team.
+[Choose an access path](adoption.md#choose-an-access-path)
+
+For example, engineers using MCP in staging would use the same staging
 endpoint.
 
 From a network that can reach the endpoint, an engineer would need only

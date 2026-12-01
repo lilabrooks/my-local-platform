@@ -4,19 +4,102 @@
 fresh Claude Code workspace against all three local databases.
 [Standalone client trial (#233)](https://github.com/lilabrooks/my-local-platform/issues/233)
 
-Start with one engineer and one approved non-production database. Engineers
-can read approved data, inspect metadata and query plans, and check their
-identity. The MCP exposes no write, schema-change or administration tools.
+## Choose an access path
 
-**Available today.** Claude Code runs the Go executable (`mlp-db-mcp`)
-locally for development, demos and testing. Engineers can also use it to query
-an approved private database directly or to sign requests to a deployed AWS pilot.
+**Team adoption is opt-in.** Keep the CLI when an engineer or shell-capable
+assistant can already answer its recurring question with the right database
+and environment grants. That includes teams using AWS sign-in with `psql`,
+`mysql` or `mongosh`, and teams with a constrained internal command that
+returns structured results. If the existing path works, you can stop here.
 
-**Planned for day-to-day team use.** The platform team would deploy the Go
-MCP service once per participating AWS environment and update it centrally.
-Engineers who can reach that environment from Claude Code would need only
-its HTTPS `/mcp` URL and their own team sign-in. They would share the URL,
-and each engineer's grants would determine which targets they can read.
+MCP lets compatible clients discover named tools and their input schemas
+and invoke them. The service behind a tool must authorize the caller, and
+the database must enforce the reader's grants. A team can expose an existing
+service with a thin MCP adapter or use the reader in this repository.
+[MCP tool discovery and invocation](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
+
+### A support assistant cannot run the team's reporting command
+
+Support asks “How many imports are stuck in staging?” An internal report
+already returns the count and enforces each engineer's grants. The approved
+chat client can call remote MCP tools but cannot launch the reporting CLI.
+Expose just that report through an adapter. The client needs a reachable
+endpoint and sign-in, the report service needs the verified caller's
+identity, and the data owner must approve sending the result to that client.
+
+A support engineer should get the same staging count as the report without
+asking a colleague to run it. The service should attribute that read to the
+engineer and deny a colleague without the staging grant even when they name
+staging explicitly.
+
+### An on-call assistant needs less access than its engineer
+
+An engineer investigating stalled deliveries can read raw events. Their
+assistant should see delivery state and timestamps while customer notes
+stay private. A shell-capable assistant with an isolated, view-only CLI
+identity can already do that. If the team wants the incident client to
+offer named read tools while keeping the shell and database login out of
+that session, give it an MCP tool backed by the existing broker or use
+the `db-mcp` reader for bounded filters and counts.
+
+Give the executor a native reader for just that view and keep broader
+credentials out of the assistant's runtime. If only a count may leave the
+database, expose a fixed report or a view containing just the approved
+aggregate. A row cap still allows paging. In the incident handoff, the
+assistant should give the right affected count. A request for the raw
+events should be denied before any customer notes reach the assistant.
+[Read boundaries and paging](README.md#how-access-works)
+
+### Two clients maintain the same queries across different engines
+
+An IDE assistant and an operations bot each have code for querying PostgreSQL
+readings at one site and MongoDB readings at another. If both can already
+call one maintained CLI, keep it. If both consume MCP and their owners are
+maintaining separate database integrations, give them the same tools.
+Use an adapter for an existing report. Consider the `db-mcp` reader when
+users also need to discover views, filter data or group counts.
+
+Agree on what a “ready” reading means at each site. Map the approved
+fields per engine and assign someone to maintain the tool schemas and
+drivers. The reader uses `run_sql` on SQL targets and `mongo_count`
+for the MongoDB count. Try the second client with the same tool definitions.
+Can it identify the right target and return the owner's known count for each
+site without adding a client-specific database driver or query wrapper?
+[Supported operations and examples](README.md#connect-an-mcp-client)
+
+### A shared assistant must follow changing on-call grants
+
+One engineer temporarily covers two environments while a colleague covers
+one. The CLI already follows the on-call rotation. Both engineers also
+work in an incident-room assistant that discovers targets through tools.
+A catalog distributed to both laptops would give them the same target
+list. Expose the CLI's existing grant decisions through the assistant's
+MCP tools so the service checks the signed-in engineer on each discovery
+and read. If the assistant can safely run the same CLI as each engineer,
+the CLI can serve this case too.
+
+The service needs a trusted individual identity, a current source of target
+grants, an agreed revocation interval and an audit that identifies whose
+request reached which target. Deliver replies privately if a room member
+lacks access to the returned data. Withdraw one grant during an open
+session. After the agreed interval the target should disappear from that
+engineer's discovery and a directly named read should be denied. A peer
+who keeps the grant should still be able to read it.
+[Shared access and revocation checks](validation/team-adoption-testing.md#prove-withdrawal-and-response-before-expanding-access)
+
+**Available today.** Claude Code can launch `mlp-db-mcp` over stdio with a
+local catalog and reader. It can also launch the bridge that signs requests
+to the AWS pilot. The pilot verified one target per deployment, native
+denials and matching native and signed counts on private EC2 fixtures for
+all three engines. The executor held the reader password. Direct stdio
+trusts the local user who controls the process and its files.
+[Pilot results](validation/2026-11-29-expanded-aws-pilot.md#identity-access-and-audit)
+
+**Planned shared endpoint.** A hosted client's Streamable HTTP `/mcp`
+endpoint with team sign-in and individual, revocable grants still needs
+implementation and qualification in the team's environment. If you choose
+the reader, start with one engineer and one approved non-production
+database.
 [Shared endpoint plan (#231)](https://github.com/lilabrooks/my-local-platform/issues/231) ·
 [AWS hosting decision (#232)](https://github.com/lilabrooks/my-local-platform/issues/232)
 

@@ -186,6 +186,15 @@ export as SVG with a light background and update the image alongside it.
 
 ## Database MCP
 
+Team adoption is opt-in. An engineer or shell-capable assistant can keep
+using an approved CLI to read a staging view. If a support assistant can
+call MCP tools but cannot launch that CLI, a small adapter can expose an
+existing reporting service to it. Consider this repository's reader when a
+team needs to publish bounded reads across engines or keep a database
+credential inside a private executor. The guide shows what each option
+requires and how a team can tell whether it solves its problem.
+[Choose an access path](services/db-mcp/adoption.md#choose-an-access-path)
+
 For demos and private trials, the MCP client starts a local Go executable
 and communicates with it over standard input and output. In the demo,
 PostgreSQL, MySQL and self-hosted MongoDB each expose a `readings` view in
@@ -211,9 +220,9 @@ then run `make demo` from its root. [Starter download](services/db-mcp/README.md
 · [Client setup](services/db-mcp/README.md#connect-an-mcp-client)
 · [MCP architecture](services/db-mcp/architecture.md)
 
-For day-to-day team use, the planned interface is **MCP Streamable HTTP
-over HTTPS**. The platform team would deploy the Go service once per
-participating AWS environment and update it centrally. Engineers who can
+For teams that choose a shared endpoint, **MCP Streamable HTTP over HTTPS**
+is planned. A platform team could deploy the Go service in each AWS
+environment it chooses to serve and update it centrally. Engineers who can
 reach the endpoint would need only its `/mcp` URL and their team sign-in to
 read their approved views from an MCP client such as Claude Code.
 [Shared endpoint milestone (#8)](https://github.com/lilabrooks/my-local-platform/milestone/8)

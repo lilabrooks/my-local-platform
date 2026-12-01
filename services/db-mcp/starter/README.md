@@ -62,6 +62,12 @@ from the same directory, followed by `bin/db-mcp-fixtures -root . verify-down`.
 
 ## Use it in your team
 
+Team adoption is opt-in. If your approved CLI already answers the team's
+questions with the required database grants, you can keep using it.
+The **Choose an access path** section of `services/db-mcp/adoption.md`
+in the archive covers a thin adapter for an existing service and this
+reader's bounded tools across engines.
+
 Keep the directory layout, `LICENSE`, the credential ignore rules and
 `SOURCE_COMMIT` when importing the project into your team's repository.
 `SOURCE_COMMIT` records the full upstream revision supplied by the packager.

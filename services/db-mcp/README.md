@@ -16,6 +16,10 @@ The local demo operator uses Docker and separate owner credentials to seed
 and remove the fixtures. A person's separate database, host or AWS privileges
 are governed by those systems.
 
+Teams can keep an approved CLI, adapt an existing access service for an MCP
+client, or opt into this reader for its cross-engine tools and query limits.
+[Choose an access path](adoption.md#choose-an-access-path)
+
 For the local request path and the signed AWS pilot, see the
 [architecture diagram and walkthrough](architecture.md).
 
@@ -567,13 +571,14 @@ verified 32 ready at its earlier revision.
 [Three-engine pilot runbook](pilot/README.md#three-engine-live-pilot) ·
 [Local signed rehearsal results](validation/2026-11-29-signed-pilot-engines.md)
 
-Use the [team adoption testing guide](validation/team-adoption-testing.md) in
-your staging environment to verify engineer access, measure how concurrent MCP
-reads affect the application, and decide how many readers the database can support.
+If your team chooses this reader, use its staging environment to verify
+engineer access, measure the effect of concurrent MCP reads and decide how
+many readers the database can support.
+[Team adoption testing guide](validation/team-adoption-testing.md)
 
-The intended work deployment has AWS-hosted PostgreSQL, MySQL and
-self-hosted MongoDB in different environments. Place an executor within
-each approved AWS network boundary. The adapters use native endpoints.
+One proposed team deployment has AWS-hosted PostgreSQL, MySQL and
+self-hosted MongoDB in different environments. In that topology, place an
+executor within each approved AWS network boundary. The adapters use native endpoints.
 Qualify the SQL service or self-managed topology that supplies each endpoint.
 Map federated engineer identities to environment and dataset grants.
 Start with two engineers who have different entitlements. Verify
