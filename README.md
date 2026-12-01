@@ -186,11 +186,13 @@ export as SVG with a light background and update the image alongside it.
 
 ## Database MCP
 
-Team adoption is opt-in. Keep using the AWS CLI and native database clients
-when they give engineers or shell-capable assistants the approved reads they
-need. A client that requires MCP tools may need a thin adapter to the
-team's existing access service. Teams that need a shared set of bounded reads
-across engines can also use the reader in this repository.
+Team adoption is opt-in. An engineer or shell-capable assistant can keep
+using an approved CLI to read a staging view. If a support assistant can
+call MCP tools but cannot launch that CLI, a small adapter can expose an
+existing reporting service to it. Consider this repository's reader when a
+team needs to publish bounded reads across engines or keep a database
+credential inside a private executor. The guide shows what each option
+requires and how a team can tell whether it solves its problem.
 [Choose an access path](services/db-mcp/adoption.md#choose-an-access-path)
 
 For demos and private trials, the MCP client starts a local Go executable
