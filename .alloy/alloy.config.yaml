@@ -1,0 +1,51 @@
+# Alloy spoke config — this repo hosts its own corpus under .alloy/corpus/.
+# Run the loop from anywhere inside the repo; the CLI resolves this root.
+corpusRoot: .alloy/corpus # explicit, though it is also the spoke default
+sources:
+  my-local-platform:
+    self: true # this repo is the source; referent = local HEAD
+    # Polyglot repo: go.mod-bearing services/tools plus standalone terraform
+    # root modules. Sniff only detected `go` (no terraform scanner exists yet
+    # to sniff for) — see .alloy-output/survey/my-local-platform/draft/follow-ups.md.
+    ecosystems: [go, terraform]
+    scanners: [glob]
+    # Closed-world coverage: every go.mod and every terraform root's main.tf
+    # surfaces its parent dir as a candidate, independent of the unit
+    # definitions below, so anything a definition doesn't claim lands in
+    # `unmatched` (UNKNOWN) instead of silently vanishing.
+    enumerate: ['**/go.mod', '**/main.tf']
+    units:
+      # Order matters: the exact-path `tool` definition for services/smoke
+      # must precede the generic `service` pattern it would otherwise fall
+      # into (there is no matchPackage predicate at the glob tier for Go).
+      - kind: tool
+        match: tools/{name}
+        rulePack: tool
+      - kind: tool
+        match: services/smoke
+        nameTemplate: smoke
+        rulePack: tool
+      - kind: validator
+        match: k8s/validate
+        nameTemplate: k8s-validate
+        rulePack: validator
+      - kind: service
+        match: services/{name}
+        rulePack: service
+      # No {name} wildcard here: infra/terraform/{name} would also claim
+      # infra/terraform/envs itself, which has no main.tf of its own (it is
+      # only a parent for envs/dev) and is not a stack.
+      - kind: terraform-stack
+        match: infra/terraform/bootstrap
+        nameTemplate: bootstrap
+        rulePack: terraform-stack
+      - kind: terraform-stack
+        match: infra/terraform/guardrails
+        nameTemplate: guardrails
+        rulePack: terraform-stack
+      - kind: terraform-stack
+        match: infra/terraform/envs/{name}
+        rulePack: terraform-stack
+    coverage:
+      reconcile: false # no rule pack enumerates named inputs; all glob their unit's tree
+      strict: false

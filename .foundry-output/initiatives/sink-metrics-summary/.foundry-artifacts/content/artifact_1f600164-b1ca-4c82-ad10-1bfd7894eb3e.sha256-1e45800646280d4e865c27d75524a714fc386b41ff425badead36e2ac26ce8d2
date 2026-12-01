@@ -1,0 +1,17 @@
+schemaVersion: 1
+initiativeId: initiative_8bb13d41-97fd-4b1d-a868-5a76bbe156f7
+title: Sink Metrics Visibility
+entries:
+  - entryId: entry_75e92808-81e8-4fac-8bb6-6abf4a0d2c78
+    key: story-1.1-metrics-summary
+    storyId: "1.1"
+    status: blocked
+    updatedAt: 2026-09-10T19:08:28.017Z
+    evidence:
+      - run:
+          projectId: project_afd48859-c775-4dee-904f-a4d8fb5e7ab0
+          workspaceId: p_mtvqrbs31214d080d71d
+          runId: run_c5f5ecc8-9cba-4efc-9020-c44a12fad3d7
+        workItemId: w1
+        status: blocked
+        at: 2026-09-10T19:08:28.017Z
