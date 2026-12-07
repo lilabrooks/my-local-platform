@@ -21,7 +21,7 @@ services:
       timeout: 5s
       retries: 60
   mysql:
-    image: mysql:26.10@sha256:9092489f49fb59c4ba6c1425c6a59f71f864f24bf4339a5a26b718adc7a8b343
+    image: mysql:26.10@sha256:144d9b5b956be348519c6f034d80eb62757c737a5b8991fb4e49bb941b28939d
     ports: ["127.0.0.1:58306:3306"]
     environment:
       MYSQL_DATABASE: meter_demo
@@ -42,7 +42,7 @@ services:
       timeout: 5s
       retries: 60
   mongo:
-    image: mongo:9.0@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
+    image: mongo:9.0@sha256:f3ab7aaf2a3e69494655e418eb450569a0bb6a1a913c3dc624245a0000bfaf4b
     ports: ["127.0.0.1:58017:27017"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: fixture_admin
