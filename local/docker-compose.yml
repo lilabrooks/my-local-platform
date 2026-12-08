@@ -53,7 +53,7 @@ services:
   # started as root, so a root-owned named volume makes persistent storage fail
   # at boot. Fix ownership once, before floci starts.
   floci-init:
-    image: alpine:3.24
+    image: alpine:3.25
     container_name: mlp-floci-init
     profiles: [core, all]
     user: root
@@ -62,7 +62,7 @@ services:
       - floci-data:/data
 
   floci:
-    image: floci/floci:2.5.0
+    image: floci/floci:2.6.0
     container_name: mlp-floci
     profiles: [core, all]
     ports:
