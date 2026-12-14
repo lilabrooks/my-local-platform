@@ -2,7 +2,7 @@
 name: mlp-db-mcp
 services:
   postgres:
-    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    image: postgres:19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
     ports: ["127.0.0.1:58432:5432"]
     environment:
       POSTGRES_DB: meter_demo
@@ -21,7 +21,7 @@ services:
       timeout: 5s
       retries: 60
   mysql:
-    image: mysql:26.10@sha256:144d9b5b956be348519c6f034d80eb62757c737a5b8991fb4e49bb941b28939d
+    image: mysql:26.10@sha256:93c94e990e630c23f5ad4858b2c0484db7679c931b5cde924783c0cdc312223e
     ports: ["127.0.0.1:58306:3306"]
     environment:
       MYSQL_DATABASE: meter_demo
@@ -42,7 +42,7 @@ services:
       timeout: 5s
       retries: 60
   mongo:
-    image: mongo:9.0@sha256:f3ab7aaf2a3e69494655e418eb450569a0bb6a1a913c3dc624245a0000bfaf4b
+    image: mongo:9.0@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5
     ports: ["127.0.0.1:58017:27017"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: fixture_admin
