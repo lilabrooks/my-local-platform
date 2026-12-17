@@ -1,0 +1,21 @@
+description: a self-contained Terraform root module that provisions real AWS resources for a guarded, short-lived live validation run
+template: rulepacks/templates/terraform-stack.md
+rules:
+  - category: resources
+    description: What {unit} provisions
+    inputClass: code
+    scope: unit
+    filePatterns: ["main.tf", "variables.tf", "outputs.tf"]
+    prompt: >-
+      Document every resource this stack provisions, its required and
+      optional input variables (with defaults), and every output it exposes
+      to other stacks or to the operator.
+  - category: guardrails
+    description: Cost and safety guardrails for {unit}
+    inputClass: code
+    scope: unit
+    filePatterns: ["*.tfvars.example", "tests/*.tftest.hcl"]
+    prompt: >-
+      Document which resources are disabled by default and must be explicitly
+      opted into, and what the .tftest.hcl assertions check before a real
+      apply is allowed.

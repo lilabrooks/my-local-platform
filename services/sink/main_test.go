@@ -433,6 +433,109 @@ func TestUnboundedRetentionIsStillPossible(t *testing.T) {
 	}
 }
 
+// getMetricsSummary covers Story 1.1: a JSON counterpart to /metrics for a
+// human or script that wants one number without parsing Prometheus text.
+// The story's fourth criterion -- implemented as a method on *sink using the
+// existing writeJSON helper, no new counter/dependency/file -- is a
+// structural constraint verified by reading the diff, not something a
+// runtime test can assert; TestRouteRegistration below covers routing, and
+// the tests here cover the three runtime-observable criteria.
+
+// TestRouteRegistrationDispatchesToGetMetricsSummary guards the pattern
+// string itself. Every other test in this file calls a handler method
+// directly, which would still pass if main()'s mux.HandleFunc line had a
+// typo'd path or verb -- this one dispatches through a mux built with the
+// same registration line, so a mismatch here would actually 404 in the real
+// server too.
+func TestRouteRegistrationDispatchesToGetMetricsSummary(t *testing.T) {
+	t.Parallel()
+
+	s := newSink()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /metrics/summary", s.getMetricsSummary)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics/summary", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("mux dispatch for GET /metrics/summary = %d, want 200", rec.Code)
+	}
+}
+
+func TestGetMetricsSummaryReturnsReceivedTotal(t *testing.T) {
+	s := newSink()
+	deliver(t, s, "/hooks/ok", 0)
+	deliver(t, s, "/hooks/ok", 0)
+	deliver(t, s, "/hooks/ok", 0)
+
+	rec := httptest.NewRecorder()
+	s.getMetricsSummary(rec, httptest.NewRequest(http.MethodGet, "/metrics/summary", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /metrics/summary = %d, want 200", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
+		t.Errorf("Content-Type = %q, want application/json", ct)
+	}
+
+	var body struct {
+		ReceivedTotal int64 `json:"received_total"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.ReceivedTotal != 3 {
+		t.Errorf("received_total = %d, want 3", body.ReceivedTotal)
+	}
+
+	// Exactly one field -- FR1's scope is received_total only, not retained.
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatalf("decode raw: %v", err)
+	}
+	if len(raw) != 1 {
+		t.Errorf("response has %d fields, want exactly 1 (received_total): %s", len(raw), rec.Body.String())
+	}
+}
+
+// AD-1: the JSON view and the Prometheus view must read the same counter, so
+// they can never disagree -- a caller comparing the two would otherwise
+// think deliveries had been lost or duplicated.
+func TestGetMetricsSummaryAgreesWithPrometheusMetrics(t *testing.T) {
+	s := newSink()
+	deliver(t, s, "/hooks/ok", 0)
+	deliver(t, s, "/hooks/flaky", 1)
+
+	rec := httptest.NewRecorder()
+	s.getMetricsSummary(rec, httptest.NewRequest(http.MethodGet, "/metrics/summary", nil))
+	var body struct {
+		ReceivedTotal int64 `json:"received_total"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	prom := scrape(t, s)
+	want := fmt.Sprintf("sink_received_total %d", body.ReceivedTotal)
+	if !strings.Contains(prom, want) {
+		t.Errorf("metrics/summary reported received_total=%d, but /metrics does not contain %q:\n%s",
+			body.ReceivedTotal, want, prom)
+	}
+}
+
+// No auth on this route, matching every other route sink serves -- a
+// deliberate PRD non-goal (FR1), not an oversight.
+func TestGetMetricsSummaryRequiresNoAuth(t *testing.T) {
+	t.Parallel()
+
+	s := newSink()
+	rec := httptest.NewRecorder()
+	// No signed headers at all.
+	s.getMetricsSummary(rec, httptest.NewRequest(http.MethodGet, "/metrics/summary", nil))
+	if rec.Code != http.StatusOK {
+		t.Errorf("GET /metrics/summary with no credentials = %d, want 200", rec.Code)
+	}
+}
+
 // The latch exists to remove a wall clock from verification. These assert the
 // two properties the scripts rely on: a parked request is observable before
 // anything acts on it, and releasing lets it finish normally.

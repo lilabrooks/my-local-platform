@@ -1,0 +1,29 @@
+description: a deployable Go microservice — one doc unit per service, built into its own container image
+template: rulepacks/templates/service.md
+rules:
+  - category: entrypoint
+    description: Startup behavior for {unit}
+    inputClass: code
+    scope: unit
+    filePatterns: ["main.go", "cmd/**/*.go"]
+    prompt: >-
+      Document every entrypoint: what it starts, the flags/env vars it reads,
+      and the order it brings up its dependencies (listeners, consumers,
+      background loops).
+  - category: internals
+    description: Internal packages backing {unit}
+    inputClass: code
+    scope: unit
+    filePatterns: ["internal/**/*.go", "config/**/*.go"]
+    prompt: >-
+      For each internal package, document its responsibility, the external
+      systems it talks to (Kafka, Postgres, RabbitMQ, AWS APIs), and how it is
+      wired into the entrypoint.
+  - category: deployment
+    description: Container build and runtime for {unit}
+    inputClass: code
+    scope: unit
+    filePatterns: ["Dockerfile"]
+    prompt: >-
+      Document the build stages, the final runtime image, exposed ports, and
+      any environment variables or mounted config the container expects.

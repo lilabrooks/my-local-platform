@@ -1,0 +1,21 @@
+description: a standalone Go CLI utility invoked ad hoc for one platform operation, not deployed as a service
+template: rulepacks/templates/tool.md
+rules:
+  - category: usage
+    description: How {unit} is invoked and what it does
+    inputClass: code
+    scope: unit
+    filePatterns: ["main.go", "cmd/**/*.go"]
+    prompt: >-
+      Document every entrypoint: the operation it performs, its flags/env
+      vars/args, what it reads or writes, and the exit conditions (success,
+      failure, partial completion) a caller should expect.
+  - category: internals
+    description: Supporting packages behind {unit}
+    inputClass: code
+    scope: unit
+    filePatterns: ["internal/**/*.go"]
+    prompt: >-
+      For each internal package, document its responsibility and how the
+      entrypoint uses it. Skip this section if the tool has no internal/
+      packages.

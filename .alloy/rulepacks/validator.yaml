@@ -1,0 +1,12 @@
+description: a Go test-only module that validates already-deployed configuration rather than implementing application logic
+template: rulepacks/templates/validator.md
+rules:
+  - category: coverage
+    description: What {unit} validates
+    inputClass: code
+    scope: unit
+    filePatterns: ["*_test.go"]
+    prompt: >-
+      For each test file, document what it validates (which manifests, ArgoCD
+      objects, or dashboards it reads), the specific assertions it makes, and
+      what a failure would mean for the deployed system.
