@@ -1,5 +1,16 @@
 # Database MCP
 
+**Planned local HTTP support.** [The endpoint work (#231)](https://github.com/lilabrooks/my-local-platform/issues/231)
+will provide the startup command and a loopback Streamable HTTP `/mcp` URL.
+Today, the [client setup](#connect-an-mcp-client) uses stdio.
+
+Once the endpoint is available, [the client test (#233)](https://github.com/lilabrooks/my-local-platform/issues/233)
+starts in a fresh Claude Code workspace. Register only the URL for db-mcp.
+Confirm that `run_sql` appears, then use it to count rows with state
+`ready` in the `demo-postgres` target's `readings` view. Record the tool
+call and its result. The expected count is 32 of the 64 rows in the
+[PostgreSQL fixture](../../local/bootstrap/db-mcp/postgres/10-meter.sql).
+
 Query the same synthetic charging-station data through PostgreSQL, MySQL
 and self-hosted MongoDB. Each engine exposes a `readings` view with four
 fields. The underlying meter events also contain a maintenance note that
@@ -540,9 +551,10 @@ go -C services/db-mcp test -tags=integration -count=1 -timeout=90s -v \
   -run '^TestDemoDataBoundaries$' ./internal/dbmcp
 ```
 
-AWS deployment and individual entitlement changes have their own
-qualification under [#196](https://github.com/lilabrooks/my-local-platform/issues/196)
-and [#205](https://github.com/lilabrooks/my-local-platform/issues/205).
+GitHub issues [#196](https://github.com/lilabrooks/my-local-platform/issues/196)
+and [#205](https://github.com/lilabrooks/my-local-platform/issues/205) record
+the earlier plans for AWS deployment and individual access testing. Both
+issues closed as “not planned”.
 
 ## Personal AWS pilot and adoption
 
