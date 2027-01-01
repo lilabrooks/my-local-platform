@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-09-09T00:00:00.000Z",
+  "rates": {
+    "anthropic/claude-opus-5": {
+      "inputMicrosPerMillionTokens": 5000000,
+      "outputMicrosPerMillionTokens": 25000000,
+      "cacheReadMicrosPerMillionTokens": 500000,
+      "cacheWriteMicrosPerMillionTokens": 6250000
+    },
+    "anthropic/claude-sonnet-5": {
+      "inputMicrosPerMillionTokens": 2000000,
+      "outputMicrosPerMillionTokens": 10000000,
+      "cacheReadMicrosPerMillionTokens": 200000,
+      "cacheWriteMicrosPerMillionTokens": 2500000
+    },
+    "anthropic/claude-haiku-4-5": {
+      "inputMicrosPerMillionTokens": 1000000,
+      "outputMicrosPerMillionTokens": 5000000,
+      "cacheReadMicrosPerMillionTokens": 100000,
+      "cacheWriteMicrosPerMillionTokens": 1250000
+    }
+  }
+}

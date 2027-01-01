@@ -1,0 +1,13 @@
+# Trusted commands the controller runs around every attempt: setup before the worker, acceptance after it.
+# e11 init found no package.json test script; name the commands a run must pass before it is accepted.
+[profiles.default]
+setup = []
+worker_scoped = []
+acceptance = [{ id = "sink-build-test", argv = ["sh", "-c", "cd services/sink && go build ./... && go vet ./... && go test ./..."], timeout_ms = 300000 }]
+final = []
+environment = []
+
+# How the engine's worker behaves in this checkout, whichever profile a run uses.
+[worker]
+# Set true to have the worker sign its commits with a Co-Authored-By trailer.
+attribution = false

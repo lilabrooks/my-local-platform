@@ -1,0 +1,10 @@
+schema_version = 2
+project_id = "project_afd48859-c775-4dee-904f-a4d8fb5e7ab0"
+publication_root = ".foundry-output"
+minimum_cli_version = "2.10.0"
+toolkit_version = "2.0.0"
+toolkit_digest = "sha256:82cd76b4e1c0885ff045d059edad03408c3295c8cf7b21c3fc32b69b7bab5cf5"
+
+[knowledge]
+choice = "own"
+decided = "2026-11-04"

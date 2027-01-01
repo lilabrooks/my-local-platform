@@ -1,0 +1,29 @@
+# What counts as a source file, per ecosystem (seeded by `alloy init --spoke`;
+# keep only the rows this repo needs). THERE IS NO DEFAULT: a source with
+# `reconcile: true` and no resolvable profile is a config error.
+profiles:
+  js:
+    include: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs']
+    exclude: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/*.d.ts']
+  dotnet:
+    include: ['**/*.cs', '**/*.fs', '**/*.vb']
+    exclude: ['**/bin/**', '**/obj/**']
+  python:
+    include: ['**/*.py']
+    exclude: ['**/__pycache__/**', '**/.venv/**', '**/venv/**']
+  go:
+    include: ['**/*.go']
+    exclude: ['**/vendor/**']
+  rust:
+    include: ['**/*.rs']
+    exclude: ['**/target/**']
+  jvm:
+    include: ['**/*.java', '**/*.kt', '**/*.scala']
+    exclude: ['**/build/**', '**/target/**', '**/.gradle/**']
+  terraform:
+    include: ['**/*.tf', '**/*.tfvars', '**/*.tfvars.example', '**/*.tftest.hcl']
+    exclude: ['**/.terraform/**']
+
+markdown:
+  include: ['**/*.md', '**/*.mdx']
+  exclude: ['**/CHANGELOG.md']
