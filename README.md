@@ -1,7 +1,8 @@
 # my-local-platform
 
-[![CI](https://github.com/lilabrooks/my-local-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/lilabrooks/my-local-platform/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/lilabrooks/my-local-platform/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/lilabrooks/my-local-platform/actions/workflows/codeql.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[PR checks](https://github.com/lilabrooks/my-local-platform/actions/workflows/ci.yml?query=event%3Apull_request)
 
 A local-first platform built primarily for day-to-day development and fast
 testing on a laptop. Docker Compose provides Kafka, RabbitMQ, Postgres, an
