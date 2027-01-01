@@ -3,6 +3,7 @@
 Assessed against the tracked CI, Makefile, checker scripts, and dependency
 manifests on **2026-09-13**. This inventory describes configured coverage; it
 doesn't certify a new CI run or remote branch-protection settings.
+The CodeQL coverage below was updated on **2027-01-01**.
 
 This repository checks source files, generated artifacts, infrastructure
 contracts, and running behavior. The checks fall into 4 groups:
@@ -36,7 +37,7 @@ The tracked workflow is [`.github/workflows/ci.yml`](../.github/workflows/ci.yml
 It runs for pull requests and manual `workflow_dispatch` requests. It has no
 `push` trigger. Comments in the workflow record that the protected branch
 requires its aggregate result on an up-to-date pull request and that
-GitHub-managed CodeQL default setup handles push scanning separately.
+[CodeQL](../.github/workflows/codeql.yml) handles push scanning separately.
 
 The workflow applies these controls to every job:
 
@@ -79,7 +80,9 @@ flowchart TD
     dependency --> required
     required --> protection[Protected-branch result]
 
-    push[Push to protected branch] -. documented GitHub setup .-> codeql[CodeQL default setup]
+    pr[Pull request to main] --> codeql[CodeQL advanced setup]
+    push[Push to main] --> codeql
+    weekly[Monday 19:45 UTC] --> codeql
 ```
 
 The 3 matrices expand the 10 tracked job definitions into 21 job instances on a
@@ -976,10 +979,16 @@ Dependency review and the protected-branch aggregate are described under
 [Lint and dependency jobs](#lint-and-dependency-jobs) and
 [Aggregate result](#aggregate-result).
 
-The CI workflow records that GitHub CodeQL default setup scans pushes to the
-protected branch. CodeQL configuration and query selection live in GitHub,
-outside this repository. Their exact settings cannot be verified from tracked
-source.
+[CodeQL advanced setup](../.github/workflows/codeql.yml) scans every pull
+request to `main`, including Dependabot updates that only touch manifests.
+It also scans pushes to `main` and runs on Mondays at 19:45 UTC. Actions,
+JavaScript/TypeScript, and Python use build mode `none`. Go uses the toolchain
+declared by relay and runs CodeQL autobuild from the repository root. Check
+the Go extraction log against the tracked `go.mod` files when modules change.
+
+Each analysis uploads its own language category. To verify Dependabot coverage,
+check for all four uploads on a run triggered by `dependabot[bot]` on the
+initial pull-request commit, before any maintainer push.
 
 [`.github/dependabot.yml`](../.github/dependabot.yml) proposes weekly grouped
 updates for:
@@ -1092,8 +1101,8 @@ The following boundaries are deliberate descriptions of current behavior:
 - The ADR index checks membership, uniqueness, and status. It does not enforce
   consecutive numbering or require README link text to match an ADR title.
 - CI inspects ArgoCD configuration and scripts without installing ArgoCD.
-- CodeQL uses GitHub default setup, whose exact settings are outside tracked
-  repository files.
+- CodeQL runs separately from the `required checks` aggregate. A successful
+  aggregate alone does not establish that all four scans ran.
 - Dependabot proposes updates without acting as a pass/fail gate.
 - `make k8s-status` reports live state without acting as a pass/fail gate.
 - Real-AWS plans, applies, and destroys sit outside routine validation and need

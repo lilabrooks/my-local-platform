@@ -6,8 +6,8 @@ on:
 
 # `main` requires this workflow's aggregate check on an up-to-date pull
 # request. Running the whole suite again after merge tests the same tree and
-# roughly doubles the hosted work. CodeQL default setup still scans pushes to
-# the protected branch.
+# roughly doubles the hosted work. The separate codeql.yml workflow scans
+# pull requests and pushes to main, with an additional weekly run.
 
 # No AWS credentials are used anywhere in this workflow. Terraform runs with
 # -backend=false and never plans against an account.
