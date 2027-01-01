@@ -1,8 +1,8 @@
 # Adopt the database MCP
 
-**Draft.** The standalone runtime instructions are awaiting a test in a
-fresh Claude Code workspace against all three local databases.
-[Standalone client trial (#233)](https://github.com/lilabrooks/my-local-platform/issues/233)
+**Draft.** This guide describes the existing executable and AWS pilot. The
+current project goal is to connect Claude Code by URL and verify one local read.
+[HTTP client test (#233)](https://github.com/lilabrooks/my-local-platform/issues/233)
 
 ## Choose an access path
 
@@ -95,13 +95,11 @@ all three engines. The executor held the reader password. Direct stdio
 trusts the local user who controls the process and its files.
 [Pilot results](validation/2026-11-29-expanded-aws-pilot.md#identity-access-and-audit)
 
-**Planned shared endpoint.** A hosted client's Streamable HTTP `/mcp`
-endpoint with team sign-in and individual, revocable grants still needs
-implementation and qualification in the team's environment. If you choose
-the reader, start with one engineer and one approved non-production
-database.
-[Shared endpoint plan (#231)](https://github.com/lilabrooks/my-local-platform/issues/231) ·
-[AWS hosting decision (#232)](https://github.com/lilabrooks/my-local-platform/issues/232)
+**Planned local HTTP endpoint.** Claude Code will connect to a loopback
+`/mcp` URL and query the synthetic PostgreSQL fixture. This local test
+covers one reader. The [AWS hosting proposal (#232)](https://github.com/lilabrooks/my-local-platform/issues/232)
+closed as “not planned”.
+[Endpoint (#231)](https://github.com/lilabrooks/my-local-platform/issues/231)
 
 ## 1. Run the demo in your own workspace
 

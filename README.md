@@ -186,6 +186,11 @@ export as SVG with a light background and update the image alongside it.
 
 ## Database MCP
 
+**Planned local HTTP support.** The [Database MCP milestone](https://github.com/lilabrooks/my-local-platform/milestone/8)
+ends when Claude Code connects to a local Streamable HTTP `/mcp` URL,
+discovers `run_sql` and counts 32 readings with state `ready` in the
+PostgreSQL fixture.
+
 Team adoption is opt-in. An engineer or shell-capable assistant can keep
 using an approved CLI to read a staging view. If a support assistant can
 call MCP tools but cannot launch that CLI, a small adapter can expose an
@@ -219,13 +224,6 @@ then run `make demo` from its root. [Starter download](services/db-mcp/README.md
 · [Team adoption guide (draft)](services/db-mcp/adoption.md)
 · [Client setup](services/db-mcp/README.md#connect-an-mcp-client)
 · [MCP architecture](services/db-mcp/architecture.md)
-
-For teams that choose a shared endpoint, **MCP Streamable HTTP over HTTPS**
-is planned. A platform team could deploy the Go service in each AWS
-environment it chooses to serve and update it centrally. Engineers who can
-reach the endpoint would need only its `/mcp` URL and their team sign-in to
-read their approved views from an MCP client such as Claude Code.
-[Shared endpoint milestone (#8)](https://github.com/lilabrooks/my-local-platform/milestone/8)
 
 ## Relay
 

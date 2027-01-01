@@ -87,35 +87,19 @@ to the intended secret through the private endpoint.
 [Expanded AWS results](validation/2026-11-29-expanded-aws-pilot.md) ·
 [Pilot runbook](pilot/README.md#three-engine-live-pilot)
 
-## Planned shared Streamable HTTP endpoint
+## Planned local Streamable HTTP endpoint
 
-Teams can keep their existing CLI or expose an existing access service
-through a thin MCP adapter. For a team that opts into hosting this Go
-service, the proposed design has one deployment per participating AWS
-environment, with updates owned by the platform team.
-[Choose an access path](adoption.md#choose-an-access-path)
+The local service will handle MCP initialization, tool discovery and tool
+calls at a loopback `/mcp` URL. Claude Code will register only that URL.
+The service will keep the fixture catalog and database credentials and
+reuse the [tool definitions](internal/dbmcp/tools.json), read-only database
+grants and request limits. The AWS pilot's signed `/tools/<name>` route
+uses a separate protocol.
 
-For example, engineers using MCP in staging would use the same staging
-endpoint.
-
-From a network that can reach the endpoint, an engineer would need only
-the HTTPS `/mcp` URL and their team sign-in to connect from Claude Code.
-The service would use that engineer's grants to filter target discovery
-and authorize each read. Database credentials would stay with the private
-executor. An approved hosted AI client could use the same endpoint if its
-network can reach it. A short read can return a single JSON response.
-[Shared endpoint milestone](https://github.com/lilabrooks/my-local-platform/milestone/8) ·
-[MCP Streamable HTTP specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
-
-The first test uses a real HTTP MCP client and a small local fixture. An
-authorized engineer must get a known count. A second engineer without that
-grant, and the first engineer after revocation, must receive a denial before
-the executor runs. The endpoint would reuse the read-only tools and native
-database grants. A separate hosting decision covers the ingress
-and compute for the selected environment. Verifying that deployment on AWS
-requires its own approval and teardown window.
-[Implement and test the endpoint (#231)](https://github.com/lilabrooks/my-local-platform/issues/231) ·
-[Choose and qualify an AWS host (#232)](https://github.com/lilabrooks/my-local-platform/issues/232)
+The client test will verify that Claude Code discovers
+`run_sql` and counts 32 readings with state `ready` on `demo-postgres`.
+[Endpoint (#231)](https://github.com/lilabrooks/my-local-platform/issues/231) ·
+[Client test (#233)](https://github.com/lilabrooks/my-local-platform/issues/233)
 
 ## Hardening and security checks
 
