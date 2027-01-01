@@ -51,7 +51,7 @@ The workflow applies these controls to every job:
 
 ### CI topology
 
-A flowchart is useful here because the workflow fans out into 9 prerequisite
+A flowchart is useful here because the workflow fans out into 10 prerequisite
 job groups and then folds their results into 1 branch-protection result. GitHub
 [renders Mermaid diagrams in Markdown files](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams),
 so the diagram stays editable beside the workflow it describes.
@@ -60,9 +60,10 @@ so the diagram stays editable beside the workflow it describes.
 flowchart TD
     event[Pull request or manual dispatch]
     event --> go[Go: 8-module matrix]
-    event --> terraform[Terraform: 3-stack matrix]
+    event --> terraform[Terraform: 4-stack matrix]
     event --> python[Python tests and M4 repository preflight]
-    event --> database[Database MCP: three-engine rehearsal]
+    event --> database[Database MCP: tests and demo]
+    event --> starter[Database MCP starter: package and test]
     event --> smoke[Smoke: ordered runtime suite]
     event --> image[Images: 3-service matrix]
     event --> modules[Go-module coverage]
@@ -73,6 +74,7 @@ flowchart TD
     terraform --> required
     python --> required
     database --> required
+    starter --> required
     smoke --> required
     image --> required
     modules --> required
@@ -85,19 +87,31 @@ flowchart TD
     weekly[Monday 19:45 UTC] --> codeql
 ```
 
-The 3 matrices expand the 10 tracked job definitions into 21 job instances on a
-pull request: 8 Go jobs, 3 Terraform jobs, Python, database MCP, smoke, 3 image jobs, module
-coverage, lint, dependency review, and the aggregate. A manual run has the same
-shape with dependency review skipped.
+### Run the database MCP pilot rehearsal
+
+Pull requests still run the database tests, demo and starter archive checks.
+While pilot development is paused, only a manual run of `ci.yml` rehearses
+the canonical and expanded packages and tests seed failures on MySQL,
+PostgreSQL and MongoDB. Run it on the PR branch before merging changes to
+pilot packaging, fixture images, seed data or shared build scripts.
+
+```bash
+gh workflow run ci.yml --ref "$(git branch --show-current)"
+```
+
+Check the **Rehearse each canonical and expanded pilot package** step in
+**database MCP showcase**. The rehearsal uses local containers on the runner.
+To resume automatic rehearsals, remove the step's `workflow_dispatch` condition.
 
 ### Job inventory
 
 | Job | Expansion | Timeout | Work performed |
 |---|---:|---:|---|
 | `go` | 8 modules | 15 minutes | Format, build, vet, module tidiness, golangci-lint, and tests. |
-| `terraform` | 3 stacks | 15 minutes | Format, backend-free initialization, configuration validation, and stack tests where present. |
+| `terraform` | 4 stacks | 15 minutes | Format, backend-free initialization, configuration validation, and stack tests where present. |
 | `python` | 1 | 5 minutes | Python tests, the Go-backed live-run Make entry-point check, and the account-independent M4 repository preflight. |
 | `database-mcp` | 1 | 15 minutes | Exercise the catalog, stdio client, synthetic databases and native grants. |
+| `db-mcp-starter` | 2 jobs | 5 and 15 minutes | Package the starter, then download, verify and test it on a fresh runner. |
 | `smoke` | 1 | 30 minutes | Start the local platform and run smoke, trace, replay, ordering, drain, and crash checks. |
 | `image` | 3 services | 20 minutes | Pull each pinned build base, build the service image, and verify its commit label. |
 | `go-modules-covered` | 1 | 5 minutes | Compare discovered `go.mod` files with the Go matrix. |
@@ -148,6 +162,7 @@ The Terraform matrix covers:
 - `infra/terraform/bootstrap`
 - `infra/terraform/guardrails`
 - `infra/terraform/envs/dev`
+- `infra/terraform/envs/db-mcp-pilot`
 
 Each job installs Terraform 1.16.3 and runs:
 
@@ -155,7 +170,7 @@ Each job installs Terraform 1.16.3 and runs:
 terraform fmt -check -recursive
 terraform init -backend=false -input=false
 terraform validate
-terraform test # guardrail and dev stacks
+terraform test # all stacks except bootstrap
 ```
 
 The disabled backend avoids remote state. The workflow has no AWS credentials,
@@ -230,15 +245,13 @@ Dependency review runs only for pull requests. It uses the pinned
 
 ### Aggregate result
 
-The `required` job uses `if: always()` and waits for Go, Terraform, Python,
-database MCP, smoke, images, Go-module coverage, lint, and dependency review. It accepts `success`
-or `skipped` from each prerequisite and fails on every other result. The
-expected skip is dependency review during a manual dispatch.
+The `required` job uses `if: always()` and waits for all ten prerequisites.
+The starter archive workflow must succeed. The other prerequisites may
+succeed or skip. Dependency review skips on manual runs. On pull requests
+the database MCP job still runs even though it skips the pilot rehearsal step.
 
-The workflow is designed for this aggregate to be the single result consumed
-by branch protection. Failure details remain attached to the individual job
-that found the problem. Tracked files do not prove the current remote branch
-rule.
+Branch protection on `main` requires the aggregate and the separate CodeQL
+checks. Failure details appear on the individual jobs.
 
 ## Static checks: `make lint`
 

@@ -163,6 +163,8 @@ jobs:
       - run: make db-mcp-test
       - run: make db-mcp-demo
       - name: Rehearse each canonical and expanded pilot package
+        # Remove this condition when regular pilot development resumes.
+        if: github.event_name == 'workflow_dispatch'
         run: |
           scratch=$(mktemp -d)
           trap 'rm -rf "$scratch"' EXIT
