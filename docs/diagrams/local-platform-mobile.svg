@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="810" viewBox="0 0 320 648" role="img" aria-labelledby="title desc">
+  <title id="title">my-local-platform · Relay and shared services</title>
+  <desc id="desc">Relay records events in PostgreSQL and publishes them to Kafka for signed webhook delivery. Minikube shares Compose services. Argo CD deploys workloads and KEDA scales delivery workers. Each environment runs Prometheus and Grafana.</desc>
+  <rect width="320" height="648" fill="#fff"/>
+  <g font-family="Arial, sans-serif" font-size="18" fill="#182c43">
+    <text x="14" y="30" font-weight="bold" font-size="23">my-local-platform</text>
+    <text x="14" y="55" fill="#40546b">Relay and shared services</text>
+    <g fill="none" stroke="#49617e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M160 134v18m-5-5 5 5 5-5"/>
+      <path d="M160 220v18m-5-5 5 5 5-5"/>
+    </g>
+    <g transform="translate(10 69)">
+      <rect width="300" height="65" rx="10" fill="#edf3ff" stroke="#5478c1"/>
+      <path d="M16 19h17m-6-6 6 6-6 6m7-15h6v18h-6" fill="none" stroke="#345fa5" stroke-width="2" stroke-linejoin="round"/>
+      <text x="51" y="25" font-family="Menlo, Consolas, monospace" font-weight="bold" fill="#284f96">relay-ingest</text>
+      <text x="14" y="50">Stores events in PostgreSQL.</text>
+    </g>
+    <g transform="translate(10 155)">
+      <rect width="300" height="65" rx="10" fill="#fff5db" stroke="#bf8733"/>
+      <path d="M15 11h6v15h-6zM25 11h6v15h-6zM35 11h6v15h-6z" stroke="#935912" fill="none" stroke-width="1.8"/>
+      <text x="51" y="25" font-weight="bold" fill="#804c0d">Kafka</text>
+      <text x="14" y="50">Relay publishes events here.</text>
+    </g>
+    <g transform="translate(10 241)">
+      <rect width="300" height="86" rx="10" fill="#edf3ff" stroke="#5478c1"/>
+      <path d="M20 10h-5v18h5m1-9h18m-6-6 6 6-6 6" stroke="#345fa5" fill="none" stroke-width="2" stroke-linejoin="round"/>
+      <text x="51" y="25" font-family="Menlo, Consolas, monospace" font-weight="bold" fill="#284f96">relay-deliver</text>
+      <text x="14" y="50">Sends signed webhooks and</text>
+      <text x="14" y="72">retries failed deliveries.</text>
+    </g>
+    <g transform="translate(10 341)">
+      <rect width="300" height="153" rx="10" fill="#f5f0ff" stroke="#7656aa"/>
+      <text x="14" y="26" font-weight="bold" fill="#674597">Compose + minikube</text>
+      <text x="14" y="51">Minikube uses Kafka and</text>
+      <text x="14" y="73">PostgreSQL from Compose.</text>
+      <text x="14" y="98">Argo CD deploys from Git.</text>
+      <text x="14" y="120">KEDA scales delivery workers</text>
+      <text x="14" y="142">based on Kafka lag.</text>
+    </g>
+    <g transform="translate(10 508)">
+      <rect width="300" height="128" rx="10" fill="#e7f5f2" stroke="#46847d"/>
+      <text x="14" y="26" font-weight="bold" fill="#17635a">Observability</text>
+      <text x="14" y="51">Both run Prometheus and</text>
+      <text x="14" y="73">Grafana. They share an</text>
+      <text x="14" y="95">OpenTelemetry Collector</text>
+      <text x="14" y="117">that sends traces to Tempo.</text>
+    </g>
+  </g>
+</svg>

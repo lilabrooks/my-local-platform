@@ -172,10 +172,18 @@ profile measurements, and troubleshooting.
 
 ## System diagram
 
-[![Local platform architecture showing Compose services, the minikube GitOps workloads, ArgoCD, KEDA, and both observability stacks](docs/diagrams/local-platform.svg)](docs/diagrams/local-platform.svg)
+<!-- markdownlint-disable MD033 -->
+<a href="docs/diagrams/local-platform.svg">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/diagrams/local-platform-mobile.svg">
+    <img src="docs/diagrams/local-platform.svg" alt="Relay records events in PostgreSQL and publishes them to Kafka for signed webhook delivery. Minikube shares Compose services. Argo CD deploys workloads and KEDA scales delivery workers.">
+  </picture>
+</a>
+<!-- markdownlint-enable MD033 -->
 
-Open the image for the full-size diagram. Colors distinguish applications,
-data services, telemetry, and deployment controls; arrows label each operation.
+Open the image for the full system diagram and labeled connections.
+The full diagram uses color to distinguish applications, data services,
+telemetry, and deployment controls.
 Minikube shares Compose's Kafka, Postgres, and OpenTelemetry Collector through
 `host.minikube.internal`, and runs its own Prometheus and Grafana.
 
